@@ -17,7 +17,7 @@ model:
     feat_dim: 64
   ds_align:
     stages: abc
-    flow_gate_init: -4.5
+    flow_gate_init: 4.0  # Open initialization for +/-25 px perspective shifts under flow supervision
   da_match:
     bidirectional: true
     local_radius: 2

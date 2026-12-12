@@ -32,10 +32,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sgac_net.models.sgac_net import SGACNet, warp_b_from_a, perspective_corners_to_flow, corr_volume_bilinear_ce  # noqa: E402
 from sgac_net.models.tas_decode import decode_one_tile  # noqa: E402
 from sgac_net.utils.eval_metrics import evaluate_predictions  # noqa: E402
+from build_train_targets import build_128_targets  # noqa: E402
 
 
 DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
-PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./data/WallUnalignedCD/view_pack"))
+PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./outputs/stage1_wall/view_pack"))
 TARGET_CACHE = Path(os.environ.get("SGAC_TARGET_CACHE", "./outputs/targets_128_dev.npz"))
 OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/sgac_wall"))
 
@@ -560,7 +561,7 @@ def main():
     test_full_ids = _load_list(args.data_root / "list" / "full_test.txt")
     folds = json.loads((args.data_root / "train_5folds.json").read_text("utf-8"))
 
-    targets = dict(np.load(args.target_cache))
+    targets = build_128_targets(args.data_root, dev_rows, args.target_cache)
     id2t = {str(u): i for i, u in enumerate(targets["ids"])}
 
     train_rows = [r for r in dev_rows if r["id"] in train_full_ids]

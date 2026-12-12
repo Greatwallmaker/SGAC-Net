@@ -13,14 +13,18 @@ import argparse
 import copy
 import json
 import math
+import os
 import random
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
 import numpy as np
 from PIL import Image
+from scipy.ndimage import distance_transform_edt
+from skimage.morphology import skeletonize
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -30,11 +34,107 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sgac_net.models.wall_backbone import DINOv3WallEncoder  # noqa: E402
 from train_stage1_wall import compute_wall_orientation_128  # noqa: E402
-from single_wall_bench import (  # noqa: E402
-    DATA_ROOT, OUT_BASE, DINOV3_DIR, HFDEPS_DIR,
-    SGACSingleDateHead, collect_unique_views, eval_single_wall, masked_bce_dice, seed_all,
-)
-from sgac_net.models.sgac_net import ConvGN  # noqa: E402
+from sgac_net.models.sgac_net import ConvGN, ResGN  # noqa: E402
+
+DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
+OUT_BASE = Path(os.environ.get("SGAC_OUT_SINGLE_WALL", "./outputs/sgac_single_wall"))
+DINOV3_DIR = os.environ.get("SGAC_DINOV3_DIR", "./weights/dinov3-vitl16-pretrain-sat493m")
+HFDEPS_DIR = os.environ.get("SGAC_HFDEPS_DIR", "")
+
+
+def seed_all(seed: int = 42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def collect_unique_views(data_root: Path):
+    """Collect leak-free deduplicated native single-date views for train, val, and sealed_test."""
+    dev = [json.loads(l) for l in (data_root / "samples_dev.jsonl").read_text("utf-8").splitlines() if l.strip()]
+    tst = [json.loads(l) for l in (data_root / "sealed_test/sealed_manifest.jsonl").read_text("utf-8").splitlines() if l.strip()]
+
+    splits = {"train": [], "val": [], "sealed_test": []}
+    for sp_name, recs, aux_sub in [
+        ("train", [r for r in dev if r["split"] == "train"], "train_aux"),
+        ("val", [r for r in dev if r["split"] == "val"], "train_aux"),
+        ("sealed_test", tst, "sealed_test/aux"),
+    ]:
+        seen = set()
+        for r in recs:
+            uid = r["id"]
+            for side, hk, wk in [
+                ("A", "native_rgb_sha256_A", "wall_A_nativeA"),
+                ("B", "native_rgb_sha256_B", "wall_B_nativeB"),
+            ]:
+                h = r.get(hk, f"{uid}_{side}")
+                if h in seen:
+                    continue
+                seen.add(h)
+                splits[sp_name].append({
+                    "key": f"{uid}_{side}",
+                    "rgb_path": str(data_root / side / f"{uid}.png"),
+                    "aux_path": str(data_root / aux_sub / f"{uid}.npz"),
+                    "wall_key": wk,
+                    "dx": float(r["dx"]),
+                    "dy": float(r["dy"]),
+                })
+    return splits
+
+
+def eval_single_wall(probs_list: list, items: list, thr: float = 0.50, workers: int = 8):
+    """Exact 512x512 pixel (P/R/F1/IoU) + real-meter 1D centerline (P/R/F1 @2m & @5m) evaluation."""
+    def _one(args_pair):
+        pr_map, it = args_pair
+        with np.load(it["aux_path"]) as z:
+            w = z[it["wall_key"]].astype(np.uint8)
+        valid = (w != 255)
+        gt = (w == 1) & valid
+        pr = (pr_map >= thr) & valid
+        tp = int((pr & gt).sum()); fp = int((pr & ~gt).sum()); fn = int(((~pr) & gt).sum())
+
+        dx, dy = it["dx"], it["dy"]
+        gt_sk = skeletonize(gt) if gt.any() else np.zeros_like(gt)
+        pr_sk = skeletonize(pr) if pr.any() else np.zeros_like(pr)
+        step_m = 0.5 * (dx + dy)
+        pm = float(pr_sk.sum()) * step_m
+        gm = float(gt_sk.sum()) * step_m
+        p2 = r2 = p5 = r5 = 0.0
+        if pr_sk.any() and gt_sk.any():
+            dg = distance_transform_edt(~gt_sk, sampling=(dy, dx))
+            dp = distance_transform_edt(~pr_sk, sampling=(dy, dx))
+            p2 = float((dg[pr_sk] <= 2.0).sum()) * step_m
+            p5 = float((dg[pr_sk] <= 5.0).sum()) * step_m
+            r2 = float((dp[gt_sk] <= 2.0).sum()) * step_m
+            r5 = float((dp[gt_sk] <= 5.0).sum()) * step_m
+        return tp, fp, fn, p2, p5, pm, r2, r5, gm
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        rows = list(ex.map(_one, zip(probs_list, items)))
+    s = np.sum(rows, axis=0)
+    tp, fp, fn, p2, p5, pm, r2, r5, gm = s
+    p = tp / max(tp + fp, 1); r = tp / max(tp + fn, 1)
+    f1 = 2 * p * r / max(p + r, 1e-8); iou = tp / max(tp + fp + fn, 1)
+    cp2 = p2 / max(pm, 1e-8); cr2 = r2 / max(gm, 1e-8); cf2 = 2 * cp2 * cr2 / max(cp2 + cr2, 1e-8)
+    cp5 = p5 / max(pm, 1e-8); cr5 = r5 / max(gm, 1e-8); cf5 = 2 * cp5 * cr5 / max(cp5 + cr5, 1e-8)
+    return {
+        "pixel": {"P": round(p * 100, 2), "R": round(r * 100, 2), "F1": round(f1 * 100, 2), "IoU": round(iou * 100, 2)},
+        "cl_2m": {"P": round(cp2 * 100, 2), "R": round(cr2 * 100, 2), "F1": round(cf2 * 100, 2)},
+        "cl_5m": {"P": round(cp5 * 100, 2), "R": round(cr5 * 100, 2), "F1": round(cf5 * 100, 2)},
+    }
+
+
+def masked_bce_dice(logit, fg, valid, pos_w: float = 4.0):
+    v = valid.float(); t = fg.float()
+    if logit.shape[-2:] != t.shape[-2:]:
+        t = F.interpolate(t, logit.shape[-2:], mode="area")
+        v = (F.interpolate(v, logit.shape[-2:], mode="area") > 0.5).float()
+    w = v * (1.0 + pos_w * (t > 0.15).float())
+    bce = (F.binary_cross_entropy_with_logits(logit.float(), t, reduction="none") * w).sum() / w.sum().clamp_min(1.0)
+    pr = torch.sigmoid(logit.float()) * v
+    tg = t * v
+    dice = 1.0 - (2.0 * (pr * tg).sum() + 1.0) / (pr.sum() + tg.sum() + 1.0)
+    return bce + dice
 
 
 class SingleWallOrientRGBDataset(Dataset):
@@ -112,14 +212,71 @@ class _StripConvGN(nn.Module):
         return x + self.fuse(y)
 
 
+class SGACSingleDateHead(nn.Module):
+    """Single-date 512px readout head (32x32 self-attention + GroupNorm strip refinement + flank contrast)."""
+    def __init__(self, sem_dim: int = 128, f_dim: int = 64):
+        super().__init__()
+        self.enc128 = nn.Sequential(ConvGN(f_dim + 1 + 2 + 3 + 2, 64, 3, 1), ResGN(64))
+        self.enc64 = nn.Sequential(ConvGN(64, 96, 3, 2), ResGN(96))
+        self.enc32 = nn.Sequential(ConvGN(96 + sem_dim, 192, 3, 2), ResGN(192))
+
+        self.pos32 = nn.Parameter(torch.randn(1, 1024, 192) * 0.02)
+        enc_layer = nn.TransformerEncoderLayer(
+            d_model=192, nhead=6, dim_feedforward=384, dropout=0.05,
+            activation="gelu", batch_first=True, norm_first=True,
+        )
+        self.self_attn32 = nn.TransformerEncoder(enc_layer, num_layers=2)
+        self.bot_fuse = nn.Sequential(ConvGN(192, 192, 3, 1), ResGN(192, drop=0.05))
+
+        self.dec64 = nn.Sequential(ConvGN(192 + 96, 128, 3, 1), ResGN(128), _StripConvGN(128, 9))
+        self.dec128 = nn.Sequential(ConvGN(128 + 64 + 3, 96, 3, 1), ResGN(96), _StripConvGN(96, 9))
+        self.head128 = nn.Conv2d(96, 1, 1)
+
+        self.skip256 = ConvGN(3 + 1 + 2, 32, 3, 1)
+        self.up256 = nn.Sequential(ConvGN(96 + 32, 64, 3, 1), ResGN(64))
+        self.skip512 = ConvGN(3 + 2, 24, 3, 1)
+        self.up512 = nn.Sequential(ConvGN(64 + 24, 32, 3, 1), ResGN(32))
+        self.head512 = nn.Conv2d(32, 1, 1)
+
+    @staticmethod
+    def _single_flank(rgb: torch.Tensor, k: int = 11) -> torch.Tensor:
+        r, g, b = rgb[:, 0:1], rgb[:, 1:2], rgb[:, 2:3]
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        exg = (2.0 * g - r - b) / (r + g + b + 0.08)
+        return torch.cat([lum - F.avg_pool2d(lum, k, 1, k // 2), exg - F.avg_pool2d(exg, k, 1, k // 2)], dim=1)
+
+    def forward(self, sem, f, struct, ori, rgb512):
+        rgb256 = F.avg_pool2d(rgb512, 2)
+        rgb128 = F.avg_pool2d(rgb256, 2)
+        st128 = F.avg_pool2d(struct, 2)
+        flk128 = self._single_flank(rgb128, 11)
+        flk256 = self._single_flank(rgb256, 15)
+        flk512 = self._single_flank(rgb512, 21)
+
+        e128 = self.enc128(torch.cat([f, st128, ori, rgb128, flk128], dim=1))
+        e64 = self.enc64(e128)
+        e32 = self.enc32(torch.cat([e64, F.interpolate(sem, (64, 64), mode="bilinear", align_corners=False)], dim=1))
+
+        B, C, _, _ = e32.shape
+        t = self.self_attn32(e32.flatten(2).transpose(1, 2) + self.pos32)
+        bot = self.bot_fuse(t.transpose(1, 2).view(B, C, 32, 32))
+
+        d64 = self.dec64(torch.cat([F.interpolate(bot, (64, 64), mode="bilinear", align_corners=False), e64], dim=1))
+        d128 = self.dec128(torch.cat([F.interpolate(d64, (128, 128), mode="bilinear", align_corners=False), e128, st128, ori], dim=1))
+        l128 = self.head128(d128)
+
+        s256 = self.skip256(torch.cat([rgb256, struct, flk256], dim=1))
+        h256 = self.up256(torch.cat([F.interpolate(d128, (256, 256), mode="bilinear", align_corners=False), s256], dim=1))
+        s512 = self.skip512(torch.cat([rgb512, flk512], dim=1))
+        h512 = self.up512(torch.cat([F.interpolate(h256, (512, 512), mode="bilinear", align_corners=False), s512], dim=1))
+        return self.head512(h512), l128
+
+
 class SGACSegEndToEnd(nn.Module):
     def __init__(self, unfreeze_last_n: int = 6):
         super().__init__()
         self.encoder = DINOv3WallEncoder(DINOV3_DIR, HFDEPS_DIR, unfreeze_last_n=unfreeze_last_n)
         self.head = SGACSingleDateHead(sem_dim=128, f_dim=64)
-        # Replace BN-based strip module in dec64/dec128 with 100% BN-free GroupNorm strip module!
-        self.head.dec64[2] = _StripConvGN(128, 9)
-        self.head.dec128[2] = _StripConvGN(96, 9)
 
     def forward(self, rgb):
         enc = self.encoder(rgb)

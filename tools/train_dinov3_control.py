@@ -26,10 +26,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sgac_net.models.sgac_net import ConvGN, ResGN, warp_b_from_a  # noqa: E402
 from sgac_net.utils.eval_metrics import evaluate_predictions  # noqa: E402
+from build_train_targets import build_128_targets  # noqa: E402
 
 
 DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
-PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./data/WallUnalignedCD/view_pack"))
+PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./outputs/stage1_wall/view_pack"))
 ALIGN_DIR = Path(os.environ.get("SGAC_ALIGN_DIR", "./outputs/stage2_align"))
 TARGET_CACHE = Path(os.environ.get("SGAC_TARGET_CACHE", "./outputs/targets_128_dev.npz"))
 OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/sgac_wall"))
@@ -168,7 +169,7 @@ def run_control(warp_mode: str, args):
     test_core_ids = _load_list(args.data_root / "list" / "core_test.txt")
     test_full_ids = _load_list(args.data_root / "list" / "full_test.txt")
 
-    targets = dict(np.load(args.target_cache))
+    targets = build_128_targets(args.data_root, dev_rows, args.target_cache)
     id2t = {str(u): i for i, u in enumerate(targets["ids"])}
     train_rows = [r for r in dev_rows if r["id"] in train_ids]
     val_full_rows = [r for r in dev_rows if r["id"] in set(val_full_ids)]

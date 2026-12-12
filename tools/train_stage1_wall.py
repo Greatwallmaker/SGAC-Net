@@ -11,9 +11,14 @@ Usage:
   # 2. Export compact memmap view pack for ALL unique views (train + val + sealed_test requests)
   python train_stage1_wall.py --gpu 0 --export_only
 """
+import argparse
+import json
+import math
 import os
-import argparse, json, math, os, sys, time
+import sys
+import time
 from pathlib import Path
+
 import cv2
 import numpy as np
 from PIL import Image
@@ -24,7 +29,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader
 
-from sgac_net.models.wall_backbone import DINOv3WallEncoder
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from sgac_net.models.wall_backbone import DINOv3WallEncoder  # noqa: E402
 
 DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
 OUT_ROOT = Path(os.environ.get("SGAC_STAGE1_DIR", "./outputs/stage1_wall"))

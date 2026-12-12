@@ -24,8 +24,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import numpy as np
-import rasterio
-from rasterio.windows import Window
+try:
+    import rasterio
+    from rasterio.windows import Window
+except ImportError:
+    rasterio = None
+    Window = None
 from scipy import ndimage
 from skimage.morphology import skeletonize
 import torch
@@ -109,6 +113,115 @@ def _hann2d(sz: int):
     return np.outer(h1, h1)
 
 
+def _trace_skeleton_polylines(mask_sk: np.ndarray, dx_s: float, dy_s: float):
+    """Trace an 8-connected 1-pixel skeleton into topologically ordered polylines and exact geodesic length.
+
+    Eliminates redundant 3-clique diagonal chords (where a 4-connected corner already connects both endpoints),
+    then traces maximal chains between degree!=2 vertices (endpoints/junctions) plus any closed degree-2 cycles.
+    Returns (chains_yx, total_length_m) where each chain is a list of (y, x) pixel coordinates.
+    """
+    ys, xs = np.where(mask_sk)
+    if len(ys) == 0:
+        return [], 0.0
+    pts = {(int(y), int(x)) for y, x in zip(ys, xs)}
+
+    # Build clean 8-connected adjacency without redundant 3-pixel L-corner diagonal chords
+    adj = {p: [] for p in pts}
+    for y, x in pts:
+        for dy_i in (-1, 0, 1):
+            for dx_i in (-1, 0, 1):
+                if dy_i == 0 and dx_i == 0:
+                    continue
+                q = (y + dy_i, x + dx_i)
+                if q not in pts:
+                    continue
+                if dy_i != 0 and dx_i != 0:
+                    if (y, q[1]) in pts or (q[0], x) in pts:
+                        continue
+                adj[(y, x)].append(q)
+    for p in adj:
+        adj[p].sort()
+
+    visited_edges = set()
+
+    def _edge_key(u, v):
+        return (u, v) if u < v else (v, u)
+
+    def _trace_chain(start, nxt):
+        path = [start, nxt]
+        visited_edges.add(_edge_key(start, nxt))
+        curr = nxt
+        while len(adj[curr]) == 2 and curr != start:
+            unvisited = [nb for nb in adj[curr] if _edge_key(curr, nb) not in visited_edges]
+            if not unvisited:
+                break
+            step = unvisited[0]
+            visited_edges.add(_edge_key(curr, step))
+            path.append(step)
+            curr = step
+        return path
+
+    chains = []
+    # 1. Open chains & junction branches starting from endpoints (deg=1) and junctions (deg>=3)
+    for u in sorted(pts):
+        if len(adj[u]) != 2:
+            for v in adj[u]:
+                if _edge_key(u, v) not in visited_edges:
+                    chains.append(_trace_chain(u, v))
+
+    # 2. Pure closed loops (all vertices have degree == 2)
+    for u in sorted(pts):
+        for v in adj[u]:
+            if _edge_key(u, v) not in visited_edges:
+                chains.append(_trace_chain(u, v))
+
+    total_len_m = 0.0
+    for ch in chains:
+        for (y1, x1), (y2, x2) in zip(ch[:-1], ch[1:]):
+            total_len_m += math.hypot((x2 - x1) * dx_s, (y2 - y1) * dy_s)
+    return chains, total_len_m
+
+
+def _rdp_simplify(chain: list, eps: float = 0.35) -> list:
+    """Iterative Ramer-Douglas-Peucker simplification on pixel (y, x) coordinates preserving exact endpoints."""
+    if len(chain) <= 2 or eps <= 0.0:
+        return chain
+    if chain[0] == chain[-1] and len(chain) > 3:
+        mid = len(chain) // 2
+        left = _rdp_simplify(chain[:mid + 1], eps)
+        right = _rdp_simplify(chain[mid:], eps)
+        return left[:-1] + right
+
+    keep = [False] * len(chain)
+    keep[0] = True
+    keep[-1] = True
+    stack = [(0, len(chain) - 1)]
+    while stack:
+        s, e = stack.pop()
+        if e - s <= 1:
+            continue
+        y1, x1 = chain[s]
+        y2, x2 = chain[e]
+        vx, vy = x2 - x1, y2 - y1
+        denom = math.hypot(vx, vy)
+        max_d = -1.0
+        idx = -1
+        for k in range(s + 1, e):
+            yk, xk = chain[k]
+            if denom < 1e-9:
+                d = math.hypot(xk - x1, yk - y1)
+            else:
+                d = abs(vx * (y1 - yk) - (x1 - xk) * vy) / denom
+            if d > max_d:
+                max_d = d
+                idx = k
+        if max_d > eps and idx != -1:
+            keep[idx] = True
+            stack.append((s, idx))
+            stack.append((idx, e))
+    return [p for p, flag in zip(chain, keep) if flag]
+
+
 @torch.inference_mode()
 def infer_pair_large_scene(
     tif_a: Path,
@@ -122,6 +235,8 @@ def infer_pair_large_scene(
     device: str = "cuda",
 ):
     """Stream raw unaligned (tif_a, tif_b) through SGAC-Net + optional baselines -> full-scene maps & vectors."""
+    if rasterio is None:
+        raise ImportError("rasterio is required for GeoTIFF streaming inference (pip install rasterio).")
     t_start = time.time()
     with rasterio.open(tif_a) as sa, rasterio.open(tif_b) as sb:
         W, H = min(sa.width, sb.width), min(sa.height, sb.height)
@@ -311,17 +426,17 @@ def infer_pair_large_scene(
         # Remove tiny 1-2px mosaic specks (<5m)
         chg_sk = skeletonize(chg_mask) if chg_mask.any() else np.zeros_like(chg_mask)
 
-        # Connected components -> GeoJSON change polylines!
+        # Connected components -> topologically traced GeoJSON change polylines!
         lbl_cc, n_cc = ndimage.label(ndimage.binary_dilation(chg_sk, iterations=2))
         features = []
         total_chg_m = 0.0
         disappear_m = 0.0
         restore_m = 0.0
+        dx_s, dy_s = 4.0 * dx, 4.0 * dy
         for cid in range(1, n_cc + 1):
             m_sk = chg_sk & (lbl_cc == cid)
-            n_px = int(m_sk.sum())
-            len_m = n_px * step_m_s
-            if len_m < 6.0:
+            chains_yx, len_m = _trace_skeleton_polylines(m_sk, dx_s, dy_s)
+            if len_m < 6.0 or not chains_yx:
                 continue
             ys_c, xs_c = np.where(m_sk)
             e_m = float(p_early[m_sk].mean())
@@ -337,16 +452,28 @@ def infer_pair_large_scene(
                 disappear_m += 0.5 * len_m; restore_m += 0.5 * len_m
             total_chg_m += len_m
 
-            # Pixel -> WGS84 lon/lat
+            # Pixel -> WGS84 lon/lat along traced 8-connected skeleton chains
             cy, cx = float(ys_c.mean()) * 4.0, float(xs_c.mean()) * 4.0
             lon_c, lat_c = transform * (cx, cy)
             sh_m = float(np.median(np.hypot(fx_g[m_sk] * dx, fy_g[m_sk] * dy)))
-            coords = [[round(float((transform * (float(x) * 4.0, float(y) * 4.0))[0]), 7),
-                       round(float((transform * (float(x) * 4.0, float(y) * 4.0))[1]), 7)]
-                      for y, x in zip(ys_c[::max(1, len(ys_c) // 50)], xs_c[::max(1, len(xs_c) // 50)])]
+            geo_chains = []
+            for ch in chains_yx:
+                simp = _rdp_simplify(ch, eps=0.35)
+                if len(simp) >= 2:
+                    geo_chains.append([
+                        [round(float((transform * (float(x) * 4.0, float(y) * 4.0))[0]), 7),
+                         round(float((transform * (float(x) * 4.0, float(y) * 4.0))[1]), 7)]
+                        for y, x in simp
+                    ])
+            if len(geo_chains) == 1:
+                geom = {"type": "LineString", "coordinates": geo_chains[0]}
+            elif len(geo_chains) > 1:
+                geom = {"type": "MultiLineString", "coordinates": geo_chains}
+            else:
+                geom = {"type": "Point", "coordinates": [round(float(lon_c), 7), round(float(lat_c), 7)]}
             features.append({
                 "type": "Feature",
-                "geometry": {"type": "MultiPoint" if len(coords) < 2 else "LineString", "coordinates": coords},
+                "geometry": geom,
                 "properties": {
                     "event_id": len(features) + 1,
                     "direction": d_cls,

@@ -39,6 +39,7 @@ from train_wall import (  # noqa: E402
     evaluate_align_and_preds,
 )
 from sgac_net.utils.eval_metrics import evaluate_predictions  # noqa: E402
+from build_train_targets import build_128_targets  # noqa: E402
 
 
 def compute_sgac_zeroflow_loss(out, batch, epoch: int, warmup_epochs: int = 3):
@@ -181,7 +182,7 @@ def main():
     test_core_ids = _load_list(DATA_ROOT / "list" / "core_test.txt")
     test_full_ids = _load_list(DATA_ROOT / "list" / "full_test.txt")
 
-    targets = dict(np.load(TARGET_CACHE))
+    targets = build_128_targets(DATA_ROOT, dev_rows, TARGET_CACHE)
     id2t = {str(u): i for i, u in enumerate(targets["ids"])}
 
     train_rows = [r for r in dev_rows if r["id"] in train_full_ids]

@@ -1,4 +1,4 @@
-# SGAC-Net Configuration: KH23 Cross-Era 50-Year Historical Transfer (1970s KH-9 -> 2020s RGB)
+# SGAC-Net Configuration: KH23 Cross-Era 50-Year Historical Transfer (1970s KH-9 -> 2010-2024 modern RGB; KH-Eval14: 2015-2024)
 dataset:
   name: KH23
   corridors_total: 23  # 1.80 gigapixels at 0.26 m/px (KH-9 film effective GSD ~0.8-1.1 m)

@@ -20,7 +20,7 @@ model:
     cauchy_steps: 2
     max_persp_px: 48.0
     max_fine_px: 20.0
-    flow_gate_init: -4.5  # sigmoid(-4.5) ~ 0.011 (identity-anchored initialization)
+    flow_gate_init: 4.0  # Open initialization under flow supervision (+1.0 for No-Flow-Sup.)
   da_match:
     bidirectional: true
     local_radius: 2       # 5x5 neighborhood window on stride-4 feature grid
@@ -40,7 +40,7 @@ training:
   epochs: 28
   batch_size: 16
   augmentations: [dihedral_d4, photometric_jitter, online_shift]
-  tta_flips: 4
+  tta_flips: 2          # Original + horizontal flip TTA
 
 tas_decode:
   tau_win: 0.35

@@ -5,7 +5,7 @@ Demonstrates 100% architecture generality WITHOUT GT flow and WITHOUT single-dat
   - DS-Align: Pure SELF-SUPERVISED alignment via unchanged semantic/fine feature cosine consistency
     + bidirectional flow cycle consistency + spatial smoothness TV (ZERO GT flow labels!)
   - DA-Match: Direction-Asymmetric change decoding mapped 1-to-1 onto S2Looking's native
-    `label1` (demolished / early-only) and `label2` (constructed / late-only) + `label` (union)!
+    `label1` (later-epoch newly built, 67.5%) and `label2` (earlier-epoch demolished, 32.5%) + `label` (union)!
   - Also supports `--arch dinov3_ctrl` (exact same DINOv3 SAT-493M encoder + plain Siamese-UNet)
     for rigorous same-backbone ablation on S2Looking!
 

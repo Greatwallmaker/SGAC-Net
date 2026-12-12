@@ -46,11 +46,11 @@ data/WallUnalignedCD/
 
 ## 2. KH23 (Cross-Era 50-Year Keyhole Historical Benchmark)
 
-**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film ($\approx 0.8\text{--}1.1\text{ m}$ effective resolution) with 2020s RGB satellite imagery across `23` Beijing--Hebei Great Wall corridors (`0.26 m/px` unified analysis grid, `1.80` gigapixels total) without dense displacement ground truth.
+**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film ($\approx 0.8\text{--}1.1\text{ m}$ effective resolution) with modern RGB satellite imagery (`2010–2024`; `2015–2024` across held-out `KH-Eval14`) across `23` Beijing--Hebei Great Wall corridors (`0.26 m/px` unified analysis grid, `1.80` gigapixels total) without dense displacement ground truth.
 
 | Property | Specification |
 | :--- | :--- |
-| **Residual Cross-Era Offset** | `2.97 m` overall median residual centerline offset after initial georeferencing (`4.67–8.56 m` per-corridor median and up to `55.20 m` `p90` on rugged mountain ridges) |
+| **Residual Cross-Era Offset** | `2.97 m` median residual centerline offset across corridors after initial georeferencing (`1.47–12.24 m` per-corridor median across all `22` measurable corridors; `1.94–8.56 m` median and up to `55.20 m` `p90` across held-out `KH-Eval14`) |
 | **Expert Annotations** | `98` verified 50-year disappearance events (`11.21 km` total) categorized across five drivers: road cuts, natural collapses, persistent woody overgrowth, village encroachments, and farmland leveling |
 | **Spatial Splits** | **`KH-Train9`**: `9` spatially disjoint adaptation corridors (`52` events); **`KH-Eval14`**: `14` held-out test corridors (`46` events, `7.27 km`) |
 | **Input Protocols** | `Direct` (grayscale-to-RGB) and `Pan` (CDF-matched panchromatic) evaluated at `0.5×` scale ($\approx 0.52\text{ m/px}$) via Hann-windowed `512 × 512` tiles (stride `256`, 4-way flip TTA) |
@@ -71,7 +71,7 @@ Public side-looking rural building change detection benchmark (`5,000` `1024 × 
 
 ## 4. Operational Unseen Atlas & Multi-Source GIS Covariates
 
-To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 unseen raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, zero overlap with the `283` WallUnalignedCD sites) without external pre-registration, yielding `103.68 km` of wall baseline, `3,507` directional change events, and `11,895` monitoring nodes (`20 m` spacing). Regional geospatial risk attribution fuses:
+To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 unseen raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, zero overlap with the `283` WallUnalignedCD sites) without external pre-registration, yielding `103.68 km` of aligned bitemporal wall-union baseline, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes (`20 m` spacing). Regional geospatial risk attribution fuses:
 - **Copernicus GLO-30 DEM** (`30 m` elevation, slope, aspect northness $\cos(\text{aspect})$, and topographic position index TPI),
 - **ESA WorldCover 10 m** (cropland, built-up, forest canopy cover), and
 - **OpenStreetMap (OSM)** road and settlement vectors.

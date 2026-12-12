@@ -31,9 +31,11 @@ model:
 training:
   precision: bf16
   optimizer: AdamW
-  lr: 3.0e-4
+  lr: 2.5e-4
   weight_decay: 1.0e-4
   scheduler: cosine
   eta_min: 1.0e-6
+  ema_decay: 0.985
   epochs: 20
-  batch_size: 16
+  batch_size: 8
+  grad_accum_steps: 2  # Effective batch size 16

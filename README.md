@@ -17,7 +17,7 @@ Official PyTorch implementation, training and evaluation suite, corridor-scale r
 ## News
 
 - **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (three-stage **DS-Align**, bidirectional open-set **DA-Match**, deterministic 1D **TAS-Decode**, flow-supervised & zero-flow self-supervised training, cross-domain WRCD/S2Looking pipelines, streaming GeoTIFF corridor inference, and multi-source GIS risk attribution) alongside 3 anonymized sample tiles for instant zero-download verification.
-- **[2026-12]** Released comprehensive benchmark documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)) and the bilingual cultural-heritage Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)) for **WallUnalignedCD** (`3,798` unresampled sub-meter pairs) and **KH23** (`23` cross-era 50-year 1970s KH-9 to 2020s corridors).
+- **[2026-12]** Released comprehensive benchmark documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)) and the bilingual cultural-heritage Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)) for **WallUnalignedCD** (`3,798` unresampled sub-meter pairs) and **KH23** (`23` cross-era 50-year 1970s KH-9 to modern 2010–2024 corridors).
 - **[Upcoming]** Permanent dataset DOI (Science Data Bank) and pretrained checkpoints for WallUnalignedCD, WRCD-Unaligned, S2Looking, and KH23 will be linked here upon release.
 
 ---
@@ -31,12 +31,12 @@ Detecting directional changes along Ming Great Wall traces only a few meters wid
 **SGAC-Net** operates directly on the unresampled native $T_2$ grid through four tightly coupled stages:
 
 1. **Dual-Stream Structure--Orientation Encoder (`DINOv3WallEncoder`)**: Combines a satellite-pretrained **DINOv3 ViT-L/16 (SAT-493M)** semantic stream (frozen during Stage-2 bitemporal training; also validated with ImageNet-1K ResNet-50) and a high-resolution RGB edge stem to extract linear-structure priors $\mathbf{P}_t$ and $180^\circ$-unambiguous double-angle tangent fields $\mathbf{O}_t = (\cos 2\theta, \sin 2\theta)$.
-2. **Structure-Guided Differentiable Alignment (`DS-Align`)**: Factorizes the backward displacement field $\mathbf{V}_{B\to A}$ under an identity-anchored gate ($g_{\mathrm{flow}}^{(0)}=-4.5$) into:
+2. **Structure-Guided Differentiable Alignment (`DS-Align`)**: Factorizes the backward displacement field $\mathbf{V}_{B\to A}$ under a learnable scalar flow gate (initialized open at $g_{\mathrm{flow}}^{(0)}=+4.0$ under flow supervision / $+1.0$ under self-supervised WallUnalignedCD, and near identity at $-4.5$ on ground-registered S2Looking) into:
    - *Stage A*: Cycle-consistent two-step Cauchy iteratively reweighted least-squares (**Cauchy-IRLS**) global affine estimation;
    - *Stage B*: 8-DOF perspective homography plus smooth coarse relief residuals;
    - *Stage C*: Dual-cue fine local correlation combining RGB-edge and structure--orientation cues.
 3. **Bidirectional Open-Set Matching (`DA-Match`)**: Applies a shared local open-set matching operator with a learnable **Null-Unmatched state** ($z_{\mathrm{null}}$) across swapped forward ($B\to A_w$) and reverse ($A_w\to B$) query--reference roles, augmented by $11\times 11$ center--surround flank luminance/ExG contrast, 4-class scene-state **FiLM** conditioning, and decoupled directional heads ($\hat{Y}_{\mathrm{early}}, \hat{Y}_{\mathrm{late}}, \hat{Y}_{\mathrm{any}}$).
-4. **Deterministic Centerline Decoding (`TAS-Decode`)**: Converts dense native-$T_2$ change probabilities into crisp 1-pixel centerlines via scene gating, atomic chunk scoring, and greedy submodular deduplication ($r_{\mathrm{cover}}=5.0\text{ m}$), or outputs dense $512^2$ pixel masks via a lightweight skip refinement head (`9.33 M` trainable parameters for 1D centerlines; `9.55 M` for 2D pixel masks).
+4. **Deterministic Centerline Decoding (`TAS-Decode`)**: Converts dense native-$T_2$ change probabilities into crisp 1-pixel centerlines via scene gating, atomic chunk scoring, and greedy spatial-coverage deduplication ($r_{\mathrm{cover}}=5.0\text{ m}$), or outputs dense $512^2$ pixel masks via a lightweight skip refinement head (`9.33 M` trainable parameters for 1D centerlines; `9.55 M` for 2D pixel masks).
 
 ---
 
@@ -59,7 +59,7 @@ Detecting directional changes along Ming Great Wall traces only a few meters wid
 
 - **High-Shift & Disappearance Gains:** On $>5\text{ m}$ shifts, SGAC-Net reaches **79.48%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+7.88` pp over DINOv3-FDAF, `+5.36` pp over RoMa v2 + DINOv3-SiamUNet); on disappearances ($\mathrm{dir}=1$), it reaches **77.49%** (`+7.19` pp over DINOv3-FDAF).
 - **Registration & Latency:** Single-pass DS-Align achieves **0.0% fallback** across all 440 analytical-flow test pairs (`AL_p90 = 4.21 m`, `93.9% <= 5 m`) at **31.5 ms/pair** standalone FP32 with warping; end-to-end SGAC-Net runs at **77.05 ms/pair** (`12.98 pairs/s`, `1.90 GB` peak VRAM on RTX 4090 BF16), versus `343.53 ms/pair` for RoMa v2 + DINOv3-SiamUNet.
-- **Backbone Generality:** Replacing DINOv3 with ImageNet-1K ResNet-50 lifts raw SiamUNet by **+3.95 pp** (`64.61% -> 68.56%`, $p=0.0012$; 3-run mean `69.33 ± 0.73%`), surpassing all non-DINOv3 external baselines.
+- **Backbone Generality:** Replacing DINOv3 with ImageNet-1K ResNet-50 lifts raw SiamUNet by **+3.95 pp** (`64.61% -> 68.56%`, $p=0.0008$; 3-run mean `69.33 ± 0.73%`), surpassing all non-DINOv3 external baselines.
 
 ### 2. Cross-Domain & Cross-Era Generalization
 
@@ -68,10 +68,10 @@ Detecting directional changes along Ming Great Wall traces only a few meters wid
 | **WRCD-Unaligned** ($\pm 25\text{ px}$ persp., 980 test) | Target-domain supervised | `F1 / IoU1 / UT-FAR` (%) | `58.76 / 41.60 / 6.66` (SEIFNet)<br>`67.44 / 50.87 / 6.90` (DINOv3-FDAF) | **67.01 / 50.39 / 5.83** (`AL_med`: `13.25 -> 5.23 px`) |
 | **Native WRCD** ($\approx 4.05\text{ px}$ residual, 980 test) | Zero-shot transfer | `F1 / IoU1 / UT-FAR` (%) | `51.91 / 35.05 / 4.99` (CGNet, sup.)<br>`68.95 / 52.61 / 4.16` (DINOv3-FDAF) | **68.46 / 52.04 / 3.21** |
 | **S2Looking** (Zero displacement GT, 1,000 test) | Target-domain supervised | `P / R / F1 / IoU1` (%) | `68.95 / 63.55 / 66.14 / 49.41` (ChangerEx-R50)<br>`66.67 / 68.99 / 67.81 / 51.30` (DINOv3-SiamUNet) | **67.59 / 68.57 / 68.08 / 51.60** (`0.041 px` auto-gated flow) |
-| **KH-Eval14** (50-yr 1970s KH-9 -> 2020s, 14 corridors) | Zero-shot (`0` KH train) | `Event Rec. / Relax-Rec / Relax-F2` | `82.6 / 36.5 / 11.4` (DINOv3-SiamUNet) | **78.3 / 47.1 / 14.5** ($\hat{Y}_{\mathrm{any}}$)<br>**67.4 / 43.1 / 16.3** ($\hat{Y}_{\mathrm{early}}$) |
-| **KH-Eval14** (50-yr 1970s KH-9 -> 2020s, 14 corridors) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 (43/46) / 58.7 / 17.6 / 28.1** (`1.453%` flagged area @0.25) |
+| **KH-Eval14** (50-yr 1970s KH-9 -> 2015–2024, 14 corridors) | Zero-shot (`0` KH train) | `Event Rec. / Relax-Rec / Relax-F2` | `82.6 / 36.5 / 11.4` (DINOv3-SiamUNet) | **78.3 / 47.1 / 14.5** ($\hat{Y}_{\mathrm{any}}$)<br>**67.4 / 43.1 / 16.3** ($\hat{Y}_{\mathrm{early}}$) |
+| **KH-Eval14** (50-yr 1970s KH-9 -> 2015–2024, 14 corridors) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 (43/46) / 58.7 / 17.6 / 28.1** (`1.453%` flagged area @0.25) |
 
-- **Corridor-Scale Operational Deployment:** Streams across **102 unseen raw Beijing--Hebei GeoTIFF corridors** (`81.23 km²` in `31.53 min` on one RTX 4090 within `1.90 GB` peak VRAM, zero pre-registration), delineating `103.68 km` of wall baseline, `3,507` directional change events, and `11,895` monitoring nodes for multi-source GIS risk attribution.
+- **Corridor-Scale Operational Deployment:** Streams across **102 unseen raw Beijing--Hebei GeoTIFF corridors** (`81.23 km²` in `31.53 min` on one RTX 4090 within `1.90 GB` peak VRAM, zero pre-registration), delineating `103.68 km` of aligned bitemporal wall-union baseline, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes for multi-source GIS risk attribution.
 
 ---
 
@@ -103,6 +103,7 @@ SGAC-Net/
 │   ├── verify_sample.py                      # Instant zero-download smoke test & sample quick-look renderer
 │   ├── benchmark_efficiency.py               # Single-GPU Params, FP32 GFLOPs, BF16 latency & VRAM profiler
 │   ├── train_stage1_wall.py                  # Stage-1 single-date structure-orientation encoder adaptation
+│   ├── build_train_targets.py                # Precomputes 128x128 directional training target cache
 │   ├── train_wall.py                         # WallUnalignedCD training & blind-test evaluation (Full)
 │   ├── train_wall_noflow.py                  # WallUnalignedCD self-supervised alignment (No-Flow-Sup.)
 │   ├── train_wrcd.py                         # WRCD-Unaligned training & zero-shot native WRCD evaluation
@@ -160,8 +161,9 @@ export SGAC_OUT_S2LOOKING=./outputs/s2looking
 ### 4. Training & Evaluation
 
 ```bash
-# (a) Stage-1 structure-orientation encoder adaptation
+# (a) Stage-1 structure-orientation encoder adaptation & 128x128 target cache
 python tools/train_stage1_wall.py
+python tools/build_train_targets.py
 
 # (b) WallUnalignedCD: flow-supervised Full SGAC-Net (9.33 M) & self-supervised No-Flow-Sup.
 python tools/train_wall.py
@@ -201,7 +203,7 @@ python tools/benchmark_efficiency.py --out-res 512
 | Benchmark | Target | Spatial Resolution | Scale | Native Misalignment | Directional Labels | Hard Negatives |
 | :--- | :--- | :---: | :---: | :--- | :---: | :--- |
 | **WallUnalignedCD** | 1D Ming Great Wall | `0.23 × 0.30 m` | `3,798` pairs (`512²`, `283` sites) | Med. `3.99 m`, max `38.10 m` + analytical flow | Yes (`dir=1, 2, 3`) | `1,417` cross-season / snow / cloud |
-| **KH23 (Keyhole)** | 1D Ming Great Wall | `0.26 m` (KH-9 $\approx 0.8\text{--}1.1\text{ m}$) | `23` corridors (`1.80 Gpx`, 1970s–2020s) | Residual film/relief (med. `2.97 m`, `p90 <= 55.2 m`) | Yes (disapp., `dir=1`) | Intact 50-year walls |
+| **KH23 (Keyhole)** | 1D Ming Great Wall | `0.26 m` (KH-9 $\approx 0.8\text{--}1.1\text{ m}$) | `23` corridors (`1.80 Gpx`, 1970s–2024) | Residual film/relief (med. `2.97 m`, `eval p90 <= 55.2 m`) | Yes (disapp., `dir=1`) | Intact 50-year walls |
 
 ### Dataset Access & Responsible Heritage Compliance
 
