@@ -1,0 +1,49 @@
+# SGAC-Net Configuration: WallUnalignedCD (Primary 1D Linear Heritage Benchmark)
+dataset:
+  name: WallUnalignedCD
+  image_size: 512
+  median_gsd_m: [0.228, 0.298]
+  splits:
+    train: 2397
+    val: 742
+    test: 659  # 276 positives + 383 unchanged negatives (440 analytical-flow pairs)
+
+model:
+  encoder:
+    backbone: dinov3-vitl16-pretrain-sat493m  # 305.2 M (frozen during Stage-2 bitemporal training)
+    tap_layers: [6, 12, 18, 24]
+    stage1_unfreeze_last_n: 6
+    sem_dim: 128
+    feat_dim: 64
+  ds_align:
+    stages: abc  # Stage A (Cycle-IRLS affine) + Stage B (8-DOF homography + relief) + Stage C (dual-cue fine)
+    cauchy_steps: 2
+    max_persp_px: 48.0
+    max_fine_px: 20.0
+    flow_gate_init: -4.5  # sigmoid(-4.5) ~ 0.011 (identity-anchored initialization)
+  da_match:
+    bidirectional: true
+    local_radius: 2       # 5x5 neighborhood window on stride-4 feature grid
+    null_unmatched: true
+    flank_kernel: 11      # 11x11 box-mean center-surround luminance & ExG contrast
+    scene_film_classes: 4
+    out_res: 128          # 9.33 M trainable decoder/alignment parameters
+
+training:
+  precision: bf16
+  optimizer: AdamW
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  eta_min: 1.0e-6
+  ema_decay: 0.990
+  epochs: 28
+  batch_size: 16
+  augmentations: [dihedral_d4, photometric_jitter, online_shift]
+  tta_flips: 4
+
+tas_decode:
+  tau_win: 0.35
+  tau_pix: 0.55
+  tau_chunk: 0.50
+  r_cover_m: 5.0

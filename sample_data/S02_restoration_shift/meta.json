@@ -1,0 +1,12 @@
+{
+  "sample_id": "S02_restoration_shift",
+  "category": "restoration",
+  "direction": 2,
+  "is_changed": true,
+  "native_shift_med_m": 6.82,
+  "dx_m": 0.2281,
+  "dy_m": 0.2978,
+  "season_month_gap": 0,
+  "anonymized": true,
+  "note": "All site names, scene IDs, and geographic coordinates are stripped for cultural heritage protection."
+}

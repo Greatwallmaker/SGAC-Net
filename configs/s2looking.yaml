@@ -1,0 +1,39 @@
+# SGAC-Net Configuration: S2Looking (Zero-Flow Off-Nadir 2D Buildings)
+dataset:
+  name: S2Looking
+  image_size: 1024
+  crop_size: 512
+  gsd_m: [0.50, 0.80]
+  displacement_gt: false  # Self-supervised alignment via Eq. (10)
+  splits:
+    train: 3500
+    val: 500
+    test: 1000
+  label_convention:
+    Image1_label1: later_epoch_newly_built   # 67.5% of changed pixels
+    Image2_label2: earlier_epoch_demolished  # 32.5% of changed pixels
+
+model:
+  encoder:
+    backbone: dinov3-vitl16-pretrain-sat493m
+    unfreeze_top_vit_blocks: 4
+    backbone_lr: 2.5e-5
+  ds_align:
+    stages: abc
+    self_supervised_eq10: true
+    flow_gate_init: -4.5  # Attenuates automatically to ~0.041 px mean displacement on ground-registered scenes
+  da_match:
+    bidirectional: true
+    local_radius: 2
+    null_unmatched: true
+    out_res: 512  # 9.55 M trainable decoder/alignment parameters
+
+training:
+  precision: bf16
+  optimizer: AdamW
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  eta_min: 1.0e-6
+  epochs: 20
+  batch_size: 16

@@ -1,0 +1,12 @@
+{
+  "sample_id": "S03_cross_season_negative",
+  "category": "unchanged_cross_season_negative",
+  "direction": 0,
+  "is_changed": false,
+  "native_shift_med_m": 5.75,
+  "dx_m": 0.2286,
+  "dy_m": 0.2978,
+  "season_month_gap": 3,
+  "anonymized": true,
+  "note": "All site names, scene IDs, and geographic coordinates are stripped for cultural heritage protection."
+}

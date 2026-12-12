@@ -1,0 +1,26 @@
+# SGAC-Net Configuration: KH23 Cross-Era 50-Year Historical Transfer (1970s KH-9 -> 2020s RGB)
+dataset:
+  name: KH23
+  corridors_total: 23  # 1.80 gigapixels at 0.26 m/px (KH-9 film effective GSD ~0.8-1.1 m)
+  displacement_gt: false
+  splits:
+    kh_train9: 9       # 52 verified 50-year disappearance events (few-shot adaptation)
+    kh_eval14: 14      # 46 unseen 50-year disappearance events (7.27 km held-out evaluation)
+
+inference:
+  scale_factor: 0.5    # ~0.52 m/px matching 1970s film effective resolution
+  window_size: 512
+  stride: 256
+  hann_blending: true
+  tta_flips: 4
+  input_modes: [Direct, Pan]  # Direct grayscale->RGB vs. CDF-matched panchromatic
+  default_operating_threshold: 0.25
+  high_precision_threshold: 0.50
+
+few_shot_adaptation:
+  epochs: 12
+  unfreeze_top_vit_blocks: 4
+  backbone_lr: 2.0e-5
+  decoder_lr: 3.0e-4
+  self_supervised_ds_align: true
+  target_branch: y_early  # Disappearance-specific reverse-matched stream (dir=1)

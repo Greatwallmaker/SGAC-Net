@@ -1,0 +1,26 @@
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Large datasets, model checkpoints, and experiment outputs
+data/
+weights/
+outputs/
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.tif
+*.tiff
+*.zip
+*.tar.gz
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

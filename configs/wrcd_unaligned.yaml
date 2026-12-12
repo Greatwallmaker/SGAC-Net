@@ -1,0 +1,38 @@
+# SGAC-Net Configuration: WRCD-Unaligned & Zero-Shot Native WRCD (1D Roads)
+dataset:
+  name: WRCD-Unaligned
+  image_size: 512
+  gsd_m: 1.14
+  perspective_corner_range_px: [-25, 25]  # Uniform four-corner perspective warp on T1
+  splits:
+    train: 756
+    val: 196
+    buffer_excluded: 28
+    test: 980  # 139 changed + 841 unchanged negative tiles
+
+model:
+  encoder:
+    backbone: dinov3-vitl16-pretrain-sat493m  # frozen during Stage-2 training
+    sem_dim: 128
+    feat_dim: 64
+  ds_align:
+    stages: abc
+    flow_gate_init: -4.5
+  da_match:
+    bidirectional: true
+    local_radius: 2
+    null_unmatched: true
+    flank_kernel: 11
+    out_res: 512  # 9.55 M trainable parameters (with lightweight 512x512 skip refinement head)
+
+training:
+  precision: bf16
+  optimizer: AdamW
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  eta_min: 1.0e-6
+  ema_decay: 0.990
+  epochs: 30
+  batch_size: 8
+  zero_shot_eval_native_wrcd: true
