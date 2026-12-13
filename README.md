@@ -58,7 +58,7 @@ Detecting directional changes along Ming Great Wall traces only a few meters wid
 | **SGAC-Net (Full)** | **9.33** | **DS-Align** | **76.02** | **81.19** | **78.52** | **60.12** | 56.85 | 783 | 4.96 |
 
 - **High-Shift & Disappearance Gains:** On $>5\text{ m}$ shifts, SGAC-Net reaches **79.48%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+7.88` pp over DINOv3-FDAF, `+5.36` pp over RoMa v2 + DINOv3-SiamUNet); on disappearances ($\mathrm{dir}=1$), it reaches **77.49%** (`+7.19` pp over DINOv3-FDAF).
-- **Registration & Latency:** Single-pass DS-Align achieves **0.0% fallback** across all 440 core registration test pairs (`AL_p90 = 4.21 m`, `93.9% <= 5 m`) at **31.5 ms/pair** standalone FP32 with warping; a single BF16 forward pass of SGAC-Net runs at **77.05 ms/pair** (`12.98 pairs/s`, `1.90 GB` peak VRAM on RTX 4090, excluding flip TTA and TAS-Decode), versus `343.53 ms/pair` for RoMa v2 + DINOv3-SiamUNet.
+- **Registration & Latency:** Single-pass DS-Align achieves **0.0% fallback** across all 440 core registration test pairs (`AL_p90 = 4.21 m`, `93.9% <= 5 m`) at **31.5 ms/pair** standalone FP32 with warping; a single BF16 forward pass of SGAC-Net runs at **77.05 ms/pair** (`12.98 pairs/s`, `1.90 GB` peak VRAM on RTX 4090), versus `343.53 ms/pair` for RoMa v2 + DINOv3-SiamUNet.
 - **Backbone Generality:** Replacing DINOv3 with ImageNet-1K ResNet-50 lifts raw SiamUNet by **+3.95 pp** (`64.61% -> 68.56%`, $p=0.0008$; 3-run mean `69.33 ± 0.73%`), surpassing all non-DINOv3 external baselines.
 
 ### 2. Cross-Domain & Cross-Era Generalization
@@ -69,9 +69,9 @@ Detecting directional changes along Ming Great Wall traces only a few meters wid
 | **Native WRCD** ($\approx 4.05\text{ px}$ residual, 980 test) | Zero-shot transfer | `F1 / IoU1 / UT-FAR` (%) | `51.91 / 35.05 / 4.99` (CGNet, sup.)<br>`68.95 / 52.61 / 4.16` (DINOv3-FDAF) | **68.46 / 52.04 / 3.21** |
 | **S2Looking** (Zero displacement GT, 1,000 test) | Target-domain supervised | `P / R / F1 / IoU1` (%) | `68.95 / 63.55 / 66.14 / 49.41` (ChangerEx-R50)<br>`66.67 / 68.99 / 67.81 / 51.30` (DINOv3-SiamUNet) | **67.59 / 68.57 / 68.08 / 51.60** (`0.041 px` auto-gated flow) |
 | **KH-Eval14** (50-yr 1970s KH-9 -> 2015–2024, 14 corridors) | Zero-shot (`0` KH train) | `Event Rec. / Relax-Rec / Relax-F2` | `82.6 / 36.5 / 11.4` (DINOv3-SiamUNet) | **78.3 / 47.1 / 14.5** ($\hat{Y}_{\mathrm{any}}$)<br>**67.4 / 43.1 / 16.3** ($\hat{Y}_{\mathrm{early}}$) |
-| **KH-Eval14** (50-yr 1970s KH-9 -> 2015–2024, 14 corridors) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 (43/46) / 58.7 / 17.6 / 28.1** (`1.453%` flagged @0.25; `38/46`, `0.761%` @0.50) |
+| **KH-Eval14** (50-yr 1970s KH-9 -> 2015–2024, 14 corridors) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 (43/46) / 58.7 / 17.6 / 28.1** (`1.453%` flagged @0.25; `17.6%` peak F1 / `0.761%` @0.50) |
 
-- **Corridor-Scale Operational Deployment:** Streams across **102 additional raw Beijing--Hebei GeoTIFF corridors** (`81.23 km²` in `31.53 min` wall-clock / `2.58 km²/min` cumulative scene throughput on one RTX 4090, zero pre-registration), delineating `103.68 km` of predicted bitemporal wall-union centerlines, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes (nominal `20 m` spacing) for exploratory multi-source GIS analysis.
+- **Corridor-Scale Operational Deployment:** Streams across **102 unseen raw Beijing--Hebei GeoTIFF corridors** (`81.23 km²` in `31.53 min`, `2.58 km²/min` on one RTX 4090, zero pre-registration), delineating `103.68 km` of bitemporal wall-union centerlines, `3,507` directional change events, and `11,895` monitoring nodes (`20 m` spacing) for multi-source GIS risk attribution.
 
 ---
 

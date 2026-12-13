@@ -71,7 +71,7 @@ Public side-looking rural building change detection benchmark (`5,000` `1024 × 
 
 ## 4. Operational Unseen Atlas & Multi-Source GIS Covariates
 
-To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 additional raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, `2.58 km²/min`) without external pre-registration, yielding `103.68 km` of predicted bitemporal wall-union centerlines, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes (nominal `20 m` spacing). Regional geospatial analysis fuses:
+To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 unseen raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, `2.58 km²/min`) without external pre-registration, yielding `103.68 km` of bitemporal wall-union centerlines, `3,507` directional change events, and `11,895` monitoring nodes (`20 m` spacing). Regional geospatial risk attribution fuses:
 - **Copernicus GLO-30 DEM** (`30 m` elevation, slope, aspect northness $\cos(\text{aspect})$, and topographic position index TPI),
 - **ESA WorldCover 10 m** (cropland, built-up, forest canopy cover), and
 - **OpenStreetMap (OSM)** road and settlement vectors.
