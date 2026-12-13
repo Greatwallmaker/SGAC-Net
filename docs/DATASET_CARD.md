@@ -22,8 +22,8 @@ All `283` sites are partitioned strictly by geographic connected component with 
 | Split | Total Pairs | Positives | Negatives | Sites | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Train** | `2,397` | `967` | `1,430` | `173` | Multi-tier hard negatives + analytical flow |
-| **Validation** | `742` | `232` | `510` | `52` | Model selection & TAS-Decode threshold locking (`232` analytical-flow pairs) |
-| **Held-Out Test** | `659` | `276` | `383` | `58` | `440` analytical-flow registration pairs (`276` pos + `164` core neg); `980` single-date test views |
+| **Validation** | `742` | `232` | `510` | `52` | Model selection & TAS-Decode threshold locking (`232` changed validation pairs) |
+| **Held-Out Test** | `659` | `276` | `383` | `58` | `440`-pair core registration test subset (`276` pos + `164` core neg); `980` single-date test views |
 | **Total** | **`3,798`** | **`1,475`** | **`2,323`** | **`283`** | Includes `1,417` cross-season / winter-snow / cloud hard negative pairs |
 
 ### 1.3 Standard Directory Layout
@@ -71,7 +71,7 @@ Public side-looking rural building change detection benchmark (`5,000` `1024 × 
 
 ## 4. Operational Unseen Atlas & Multi-Source GIS Covariates
 
-To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 unseen raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, zero overlap with the `283` WallUnalignedCD sites) without external pre-registration, yielding `103.68 km` of aligned bitemporal wall-union baseline, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes (`20 m` spacing). Regional geospatial risk attribution fuses:
+To verify full-scene deployment beyond pre-cropped tiles, SGAC-Net is streamed across **102 additional raw GeoTIFF corridors** (`8` Beijing, `94` Hebei; `114.34°–119.80°E`, `39.14°–41.37°N`; `81.23 km²`, `2.58 km²/min`) without external pre-registration, yielding `103.68 km` of predicted bitemporal wall-union centerlines, flagging `3,507` candidate directional change events, and exporting `11,895` monitoring nodes (nominal `20 m` spacing). Regional geospatial analysis fuses:
 - **Copernicus GLO-30 DEM** (`30 m` elevation, slope, aspect northness $\cos(\text{aspect})$, and topographic position index TPI),
 - **ESA WorldCover 10 m** (cropland, built-up, forest canopy cover), and
 - **OpenStreetMap (OSM)** road and settlement vectors.

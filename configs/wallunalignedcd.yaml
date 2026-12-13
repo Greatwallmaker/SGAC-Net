@@ -6,7 +6,7 @@ dataset:
   splits:
     train: 2397
     val: 742
-    test: 659  # 276 positives + 383 unchanged negatives (440 analytical-flow pairs)
+    test: 659  # 276 positives + 383 unchanged negatives (440-pair core registration test subset)
 
 model:
   encoder:
