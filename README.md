@@ -1,6 +1,6 @@
 <div align="center">
 
-# SGAC-Net: Structure-Guided Differentiable Alignment and Bidirectional Open-Set Matching for Ming Great Wall Change Detection
+# Structure-Guided Alignment and Bidirectional Matching for Ming Great Wall Change Detection in Unaligned Satellite Imagery
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-%3E%3D2.2-EE4C2C.svg)](https://pytorch.org/)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
