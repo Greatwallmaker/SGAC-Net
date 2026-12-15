@@ -4,7 +4,7 @@ dataset:
   image_size: 1024
   crop_size: 512
   gsd_m: [0.50, 0.80]
-  displacement_gt: false  # Self-supervised alignment via Eq. (10)
+  displacement_gt: false  # Self-supervised alignment via Eq. (7)
   splits:
     train: 3500
     val: 500
@@ -20,7 +20,7 @@ model:
     backbone_lr: 2.5e-5
   ds_align:
     stages: abc
-    self_supervised_eq10: true
+    self_supervised_align: true
     flow_gate_init: -4.5  # Attenuates automatically to ~0.041 px mean displacement on ground-registered scenes
   da_match:
     bidirectional: true

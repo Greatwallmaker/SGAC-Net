@@ -1,14 +1,11 @@
-"""TAS-Decode: Clean Zero-MLP Topology-Aware Submodular Centerline Decoder.
+"""TAS-Decode: Deterministic Topology-Aware Skeleton Decoding for 1-D Centerlines.
 
-Completely replaces ad-hoc L-BFGS + 3-seed MLP stacking with a clean,
-closed-form, physically interpretable 3-parameter geometric decoder:
-  1. `tau_win`:   window-level stability gate on `p_win = 1 - p_scene[0]`
+Converts native-T2 128x128 directional change probabilities into crisp 1-pixel
+512x512 native-T2 centerlines under four interpretable scalar parameters:
+  1. `tau_win`:   tile-level stability gate on `p_win = 1 - p_scene[0]`
   2. `tau_pix`:   centerline seed probability threshold
-  3. `tau_chunk`: minimum atomic 6.5m chunk score under greedy facility-location
-                  submodular coverage (redundancy radius r_cover = 5.0m)
-
-Directly converts native-B 128x128 change probabilities into crisp 1px
-512x512 native-B skeletons / polylines aligned with the P@5m & F1@5m metric.
+  3. `tau_chunk`: minimum atomic ~6.5 m chunk score
+  4. `r_cover_m`: greedy spatial-coverage deduplication radius (default 5.0 m)
 """
 import cv2
 import numpy as np
@@ -112,7 +109,7 @@ def decode_one_tile(
         c_scores.append(q)
         c_coords.append(np.stack([ys * dy4, xs * dx4], axis=-1))  # meters
 
-    # Greedy Submodular Facility-Location Selection (penalizes parallel duplicate strokes within r_cover_m)
+    # Greedy spatial-coverage deduplication (prunes parallel double-edge fragments within r_cover_m)
     order = np.argsort(c_scores)[::-1]
     selected_mask = np.zeros((128, 128), dtype=bool)
     selected_pts = []

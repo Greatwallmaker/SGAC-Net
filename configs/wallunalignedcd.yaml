@@ -6,7 +6,7 @@ dataset:
   splits:
     train: 2397
     val: 742
-    test: 659  # 276 positives + 383 unchanged negatives (440-pair core registration test subset)
+    test: 659  # 276 positives + 383 unchanged negatives (440-pair WallUnalignedCD-Reg subset)
 
 model:
   encoder:
@@ -20,7 +20,7 @@ model:
     cauchy_steps: 2
     max_persp_px: 48.0
     max_fine_px: 20.0
-    flow_gate_init: 4.0  # Open initialization under flow supervision (+1.0 for No-Flow-Sup.)
+    flow_gate_init: 4.0  # Open initialization under flow supervision (+1.0 for self-supervised alignment)
   da_match:
     bidirectional: true
     local_radius: 2       # 5x5 neighborhood window on stride-4 feature grid

@@ -21,6 +21,9 @@ few_shot_adaptation:
   epochs: 12
   unfreeze_top_vit_blocks: 4
   backbone_lr: 2.0e-5
-  decoder_lr: 3.0e-4
+  decoder_lr: 1.5e-4
+  effective_batch_size: 16
+  pos_weight: 10.0
+  ema_decay: 0.990
   self_supervised_ds_align: true
   target_branch: y_early  # Disappearance-specific reverse-matched stream (dir=1)
