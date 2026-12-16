@@ -3,7 +3,7 @@
 This document specifies the acquisition provenance, native misalignment statistics, zero-leakage geographic splits, directory schema, and evaluation metrics for **WallUnalignedCD** (including **WallUnalignedCD-Reg**) and **KH23** (**KH-Train9** / **KH-Eval14**), alongside the external public benchmarks (**WRCD-Unaligned / Native WRCD** and **S2Looking**) evaluated in **SGAC-Net**.
 
 - **Official Code Repository:** <https://github.com/Greatwallmaker/SGAC-Net>
-- **Dataset Hosting (Zenodo Restricted Access):** `https://doi.org/10.5281/zenodo.XXXXXXX` *(DOI to be updated upon Zenodo publication)*
+- **Dataset Hosting (Hugging Face Gated Access — Manual Approval):** `https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23` *(repository URL and DataCite DOI to be updated upon publication)*
 - **Access Policy:** Controlled non-commercial academic and heritage conservation access (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)).
 
 ---
@@ -32,7 +32,7 @@ All `283` sites are partitioned strictly by geographic connected component with 
 | **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` seasonal/snow/cloud hard negatives; `980` single-date test views |
 | **Total** | **`3,798`** | **`1,475`** | **`2,323`** | **`283`** | Includes `1,417` seasonal, snow, and cloud hard negative pairs |
 
-### 1.3 Standard Directory Layout (Zenodo Release)
+### 1.3 Standard Directory Layout (Release v1.0)
 
 ```text
 WallUnalignedCD_KH23_v1.0/WallUnalignedCD/
@@ -114,4 +114,4 @@ Public side-looking rural building benchmark (`5,000` `1024 × 1024` pairs of `0
 
 ## 5. Access Policy & Cultural Heritage Compliance
 
-To protect sensitive cultural heritage locations while enabling reproducible academic research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`) are hosted on **Zenodo under Restricted Access** (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)). Three fully anonymized sample pairs (`sample_data/`) are bundled directly in the GitHub repository for immediate zero-download code verification.
+To protect sensitive cultural heritage locations while enabling reproducible academic research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`) are hosted on **Hugging Face Hub under Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)). Three fully anonymized sample pairs (`sample_data/`) are bundled directly in the GitHub repository for immediate zero-download code verification.

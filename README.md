@@ -1,10 +1,10 @@
 <div align="center">
 
-# SGAC-Net: Structure-Guided Registration and Bidirectional Matching for Directional Change Detection of the Ming Great Wall
+# SGAC-Net: Structure-Guided Alignment and Bidirectional Matching for Directional Change Detection of the Ming Great Wall
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-%3E%3D2.2-EE4C2C.svg)](https://pytorch.org/)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
-[![Dataset: Zenodo Restricted](https://img.shields.io/badge/Dataset-Zenodo%20Restricted%20Access-blue.svg)](#wallunalignedcd--kh23-benchmarks)
+[![Dataset: Hugging Face Gated](https://img.shields.io/badge/Dataset-HF%20Gated%20Access-yellow.svg)](#wallunalignedcd--kh23-benchmarks)
 
 Official PyTorch implementation, training and evaluation scripts, and benchmark documentation for **SGAC-Net**, **TAS-Decode**, **WallUnalignedCD**, and **KH23**.
 
@@ -16,9 +16,9 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 
 ## News
 
-- **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, deterministic 1-D **TAS-Decode**, flow-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
-- **[2026-12]** Released standardized benchmark packages (`WallUnalignedCD` + `WallUnalignedCD-Reg` and `KH23` `KH-Train9` / `KH-Eval14`), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual cultural-heritage Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)) for **Zenodo Restricted Academic Access**.
-- **[Upcoming]** Permanent Zenodo Dataset DOI (`https://doi.org/10.5281/zenodo.XXXXXXX`) and pretrained checkpoints will be linked here upon archive publication.
+- **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, flow-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
+- **[2026-12]** Released standardized benchmark packages (`WallUnalignedCD` + `WallUnalignedCD-Reg` and `KH23` `KH-Train9` / `KH-Eval14`), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual cultural-heritage Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)) for **Hugging Face Gated Academic Access (Manual Approval)**.
+- **[Upcoming]** Permanent Hugging Face Gated Dataset link (`https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23`), DataCite DOI, and pretrained checkpoints will be linked here upon dataset publication.
 
 ---
 
@@ -35,8 +35,8 @@ Monitoring wall disappearance and restoration along narrow `2–5 m` Ming Great 
    - *Stage A*: Cycle-consistent two-step Cauchy iteratively reweighted least squares (**Cauchy-IRLS**) global affine alignment;
    - *Stage B*: 8-DOF perspective homography and smooth low-frequency relief residual;
    - *Stage C*: Dual-cue fine local correlation combining RGB-edge and structure-tangent cues.
-3. **Bidirectional Open-Set Matching (`DA-Match`)**: Executes one shared $5\times 5$ open-set local matching operator with a learnable **Null-Unmatched logit** ($z_{\mathrm{null}}$) across swapped forward ($B\to A_w$) and reverse ($A_w\to B$) query-reference roles, paired with $11\times 11$ center-to-surround flank luminance/ExG contrast and 4-class scene-state **FiLM** modulation.
-4. **Directional Decoding (`TAS-Decode` / 2-D Skip Head)**: Decoupled disappearance ($\hat{Y}_{\mathrm{early}}$) and emergence ($\hat{Y}_{\mathrm{late}}$) heads fuse into unified change ($\hat{Y}_{\mathrm{any}}$) and endpoint ($\hat{Y}_{\mathrm{ep}}$) posteriors, feeding deterministic 1-D **Topology-Aware Skeleton Decoding (`TAS-Decode`)** on linear corridors (`9.33 M` trainable parameters) or a lightweight differentiable 2-D skip refinement head on dense-mask benchmarks (`9.55 M` trainable parameters).
+3. **Bidirectional Open-Set Matching (`DA-Match`)**: Executes one shared $5\times 5$ open-set local matching operator with a **learnable null logit** ($z_{\mathrm{null}}$) across swapped forward ($B\to A_w$) and reverse ($A_w\to B$) query-reference roles, paired with $11\times 11$ local-mean-subtracted flank radiometric contrast (luminance/ExG) and 4-class scene-state **FiLM** modulation.
+4. **Directional Decoding (`TAS-Decode` / 2-D Skip Head)**: Decoupled disappearance ($\hat{Y}_{\mathrm{early}}$) and emergence ($\hat{Y}_{\mathrm{late}}$) heads fuse into unified change ($\hat{Y}_{\mathrm{any}}$) and endpoint ($\hat{Y}_{\mathrm{ep}}$) posteriors, paired with 1-D **Topology-Aware Skeleton Decoding (`TAS-Decode`)** on linear corridors (`9.33 M` trainable parameters) or a lightweight 2-D skip refinement head on dense-mask benchmarks (`9.55 M` trainable parameters).
 
 ---
 
@@ -87,7 +87,7 @@ SGAC-Net/
 │   └── kh23_cross_era.yaml                   # KH23 50-year 1970s KH-9 cross-era transfer config
 ├── docs/
 │   ├── DATASET_CARD.md                       # WallUnalignedCD, WallUnalignedCD-Reg, KH23, WRCD & S2Looking specs
-│   └── DATA_USE_AGREEMENT.md                 # Bilingual Data Use Agreement & Zenodo Request Access template
+│   └── DATA_USE_AGREEMENT.md                 # Bilingual Data Use Agreement & Hugging Face Gated Access guide
 ├── sgac_net/
 │   ├── models/
 │   │   ├── wall_backbone.py                  # Dual-stream DINOv3 ViT-L/16 + RGB edge structure-tangent encoder
@@ -141,7 +141,7 @@ Preview figures are saved to `outputs/previews/`.
 
 ### 3. Pretrained Backbone & Dataset Paths
 
-Download the satellite-pretrained **DINOv3 ViT-L/16 (SAT-493M)** weights from Meta / Hugging Face and configure dataset paths via environment variables (after extracting the Zenodo dataset archives into `./data/WallUnalignedCD_KH23_v1.0/`):
+Download the satellite-pretrained **DINOv3 ViT-L/16 (SAT-493M)** weights from Meta / Hugging Face and configure dataset paths via environment variables (after extracting the Hugging Face Gated Dataset archives into `./data/WallUnalignedCD_KH23_v1.0/`):
 
 ```bash
 export SGAC_DINOV3_DIR=/path/to/dinov3-vitl16-pretrain-sat493m
@@ -203,26 +203,26 @@ python tools/benchmark_efficiency.py --out-res 512
 | **WallUnalignedCD** (incl. **WallUnalignedCD-Reg**) | 1-D Ming Great Wall | `0.228 × 0.298 m` median | `3,798` pairs (`2,397` train / `742` val / `659` test; `440`-pair `WallUnalignedCD-Reg`; `5,630` single-date views) | `3.99 m` med., `38.10 m` max + analytical flow | `dir=0, 1, 2, 3` |
 | **KH23** (**KH-Train9** / **KH-Eval14**) | 1-D Ming Great Wall | `0.26 m/px` grid (KH-9 `0.8–1.1 m`) | `23` corridors (`1.80` Gpx; `9` `KH-Train9` / `14` `KH-Eval14`; `98` 50-year disappearance events) | `2.97 m` med., `KH-Eval14 p90 <= 55.20 m` | Disappearance (`dir=1`) |
 
-### Zenodo Restricted Access & Cultural Heritage Compliance
+### Hugging Face Gated Access & Cultural Heritage Compliance
 
-To protect sensitive cultural heritage locations while supporting reproducible research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, packaged into modular split `.zip` archives with SHA-256 verification) are distributed via **Zenodo Restricted Academic Access** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
+To protect sensitive cultural heritage locations while supporting reproducible research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, packaged into modular split `.zip` archives with SHA-256 verification) are distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
 
-- **Zenodo Dataset Portal:** `https://doi.org/10.5281/zenodo.XXXXXXX` *(click **Request access** on Zenodo after publication)*
+- **Hugging Face Dataset Portal:** `https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23` *(submit the bilingual access request form on Hugging Face for manual review)*
 - **Dataset Specification:** [docs/DATASET_CARD.md](docs/DATASET_CARD.md)
-- **Bilingual Data Use Agreement & Zenodo Request Template (中英双语使用协议及申请模板):** [docs/DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)
+- **Bilingual Data Use Agreement & Access Guide (中英双语使用协议及申请指南):** [docs/DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)
 
-After downloading and extracting the Zenodo split archives into one directory, run `python verify_dataset.py` to verify all files, splits, and SHA-256 checksums.
+After approval, download the archives via `hf download`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into one directory, and run `python verify_dataset.py` to verify all files, splits, and checksums.
 
 ---
 
 ## Citation
 
-Bibliographic citation details (BibTeX) will be added upon formal publication. If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in your research, please acknowledge this repository (`https://github.com/Greatwallmaker/SGAC-Net`) and cite the Zenodo dataset DOI once published.
+Bibliographic citation details (BibTeX) will be added upon formal publication. If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in your research, please acknowledge this repository (`https://github.com/Greatwallmaker/SGAC-Net`) and cite the Hugging Face dataset repository / DOI once published.
 
 ---
 
 ## License & Acknowledgements
 
 - **Source Code:** Released under the [MIT License](LICENSE).
-- **Datasets & Annotations:** Released for non-commercial academic and cultural heritage conservation research under `CC BY-NC-SA 4.0` and the bilingual [Data Use Agreement](docs/DATA_USE_AGREEMENT.md) via Zenodo Restricted Access.
+- **Datasets & Annotations:** Released for non-commercial academic and cultural heritage conservation research under `CC BY-NC-SA 4.0` and the bilingual [Data Use Agreement](docs/DATA_USE_AGREEMENT.md) via Hugging Face Gated Access (Manual Approval).
 - **Acknowledgements:** Our implementation builds upon [DINOv3](https://github.com/facebookresearch/dinov3) and evaluates public remote sensing datasets including [WRCD / UGRoadUpd](https://github.com/zhou-c-s/UGRoadUpd), [S2Looking](https://github.com/S2Looking/Dataset), and declassified USGS KH-9 Hexagon reconnaissance imagery.
