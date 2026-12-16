@@ -4,7 +4,8 @@
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-%3E%3D2.2-EE4C2C.svg)](https://pytorch.org/)
 [![Code License: MIT](https://img.shields.io/badge/Code%20License-MIT-green.svg)](LICENSE)
-[![Dataset: Hugging Face Gated](https://img.shields.io/badge/Dataset-HF%20Gated%20Access-yellow.svg)](#wallunalignedcd--kh23-benchmarks)
+[![Dataset: Hugging Face Gated](https://img.shields.io/badge/Dataset-HF%20Gated%20Access-yellow.svg)](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23)
+[![Dataset DOI](https://img.shields.io/badge/DOI-10.57967%2Fhf%2F12484-blue.svg)](https://doi.org/10.57967/hf/12484)
 
 Official PyTorch implementation, training and evaluation scripts, and benchmark documentation for **SGAC-Net**, **TAS-Decode**, **WallUnalignedCD**, and **KH23**.
 
@@ -17,8 +18,8 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 ## News
 
 - **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, flow-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
-- **[2026-12]** Released standardized benchmark packages (`WallUnalignedCD` + `WallUnalignedCD-Reg` and `KH23` `KH-Train9` / `KH-Eval14`), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual cultural-heritage Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)) for **Hugging Face Gated Academic Access (Manual Approval)**.
-- **[Upcoming]** Permanent Hugging Face Gated Dataset link (`https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23`), DataCite DOI, and pretrained checkpoints will be linked here upon dataset publication.
+- **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)).
+- **[Upcoming]** Pretrained SGAC-Net checkpoints and formal paper BibTeX will be linked here upon manuscript publication.
 
 ---
 
@@ -207,17 +208,29 @@ python tools/benchmark_efficiency.py --out-res 512
 
 To protect sensitive cultural heritage locations while supporting reproducible research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, packaged into modular split `.zip` archives with SHA-256 verification) are distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
 
-- **Hugging Face Dataset Portal:** `https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23` *(submit the bilingual access request form on Hugging Face for manual review)*
+- **Hugging Face Dataset Portal:** <https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23> *(submit the bilingual access request form on Hugging Face for manual review)*
+- **Permanent Dataset DOI:** [`https://doi.org/10.57967/hf/12484`](https://doi.org/10.57967/hf/12484)
 - **Dataset Specification:** [docs/DATASET_CARD.md](docs/DATASET_CARD.md)
 - **Bilingual Data Use Agreement & Access Guide (中英双语使用协议及申请指南):** [docs/DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)
 
-After approval, download the archives via `hf download`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into one directory, and run `python verify_dataset.py` to verify all files, splits, and checksums.
+After approval, download the archives via `hf download TanWeiJie123/WallUnalignedCD-KH23 --repo-type dataset --local-dir ./WallUnalignedCD_KH23_v1.0_archives`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into one directory, and run `python verify_dataset.py` to verify all files, splits, and checksums.
 
 ---
 
 ## Citation
 
-Bibliographic citation details (BibTeX) will be added upon formal publication. If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in your research, please acknowledge this repository (`https://github.com/Greatwallmaker/SGAC-Net`) and cite the Hugging Face dataset repository / DOI once published.
+If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in your research, please cite the published dataset record and acknowledge this repository (`https://github.com/Greatwallmaker/SGAC-Net`). Paper bibliographic details will be added upon formal publication.
+
+```bibtex
+@misc{tan_wei_jie_2026,
+	author       = { Tan Wei Jie },
+	title        = { WallUnalignedCD-KH23 (Revision fff1070) },
+	year         = 2026,
+	url          = { https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23 },
+	doi          = { 10.57967/hf/12484 },
+	publisher    = { Hugging Face }
+}
+```
 
 ---
 

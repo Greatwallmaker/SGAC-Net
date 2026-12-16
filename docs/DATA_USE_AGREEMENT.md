@@ -2,7 +2,7 @@
 # WallUnalignedCD & KH23 Data Use Agreement (Bilingual)
 
 > **适用数据集 / Covered Datasets：** `WallUnalignedCD`（含上游配准子集 `WallUnalignedCD-Reg`：3,798 对未重采样多时相明长城像对、解析光流真值、方向性中心线与单期墙体掩膜）与 `KH23`（含 `KH-Train9` 与 `KH-Eval14`：23 条 1970 年代 KH-9 锁眼至现代跨半世纪廊道及专家标注），版本 `v1.0`
-> **托管与访问模式 / Hosting & Access Mode：** Hugging Face 人工审批制受控访问（Hugging Face Gated Dataset with Manual Approval）
+> **托管与访问模式 / Hosting & Access Mode：** Hugging Face 人工审批制受控访问（<https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23> ；永久 DOI：`10.57967/hf/12484`）
 > **数据许可 / License：** `CC BY-NC-SA 4.0`（附加本协议之非商业、禁止二次分发与文物保护条款 / Subject to the non-commercial, non-redistribution, and heritage-protection terms below）
 
 在 Hugging Face 数据集页面提交访问申请、下载或使用本数据集（以下简称“数据集”）前，请申请人（以下简称“使用方”）仔细阅读以下全部条款。提交访问申请或下载使用本数据集，即视为使用方已完整阅读、充分理解并同意严格遵守本协议全部约定。

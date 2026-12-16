@@ -3,7 +3,8 @@
 This document specifies the acquisition provenance, native misalignment statistics, zero-leakage geographic splits, directory schema, and evaluation metrics for **WallUnalignedCD** (including **WallUnalignedCD-Reg**) and **KH23** (**KH-Train9** / **KH-Eval14**), alongside the external public benchmarks (**WRCD-Unaligned / Native WRCD** and **S2Looking**) evaluated in **SGAC-Net**.
 
 - **Official Code Repository:** <https://github.com/Greatwallmaker/SGAC-Net>
-- **Dataset Hosting (Hugging Face Gated Access — Manual Approval):** `https://huggingface.co/datasets/<HF_USERNAME>/WallUnalignedCD-KH23` *(repository URL and DataCite DOI to be updated upon publication)*
+- **Dataset Hosting (Hugging Face Gated Access, Manual Approval):** <https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23>
+- **Permanent Dataset DOI:** <https://doi.org/10.57967/hf/12484>
 - **Access Policy:** Controlled non-commercial academic and heritage conservation access (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)).
 
 ---
