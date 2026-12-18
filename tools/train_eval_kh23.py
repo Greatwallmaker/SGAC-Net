@@ -1126,6 +1126,12 @@ def main() -> None:
                 (f"{arch}_ZS_Pan", mdir / "pan", None, "single", "prob_u8"),
                 (f"{arch}_ZS_Dual", mdir / "direct", mdir / "pan", "max", "prob_u8"),
             ]
+            if arch == "sgac":
+                modes.extend([
+                    (f"{arch}_ZS_Early_Direct", mdir / "direct", None, "single", "prob_early_u8"),
+                    (f"{arch}_ZS_Early_Pan", mdir / "pan", None, "single", "prob_early_u8"),
+                    (f"{arch}_ZS_Early_Dual", mdir / "direct", mdir / "pan", "max", "prob_early_u8"),
+                ])
             for tag, d1, d2, fus, pk in modes:
                 sw = evaluate_prob_maps(gt_cache, eval_sites, d1, d2, fusion=fus, prob_key=pk)
                 summary["results"][tag] = sw
@@ -1169,6 +1175,12 @@ def main() -> None:
                 (f"{arch}_FT_Pan", mdir / "pan", None, "single", "prob_u8"),
                 (f"{arch}_FT_Dual", mdir / "direct", mdir / "pan", "max", "prob_u8"),
             ]
+            if arch == "sgac":
+                modes.extend([
+                    (f"{arch}_FT_Early_Direct", mdir / "direct", None, "single", "prob_early_u8"),
+                    (f"{arch}_FT_Early_Pan", mdir / "pan", None, "single", "prob_early_u8"),
+                    (f"{arch}_FT_Early_Dual", mdir / "direct", mdir / "pan", "max", "prob_early_u8"),
+                ])
             for tag, d1, d2, fus, pk in modes:
                 sw = evaluate_prob_maps(gt_cache, eval_sites, d1, d2, fusion=fus, prob_key=pk)
                 summary["results"][tag] = sw
