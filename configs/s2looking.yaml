@@ -1,17 +1,17 @@
-# SGAC-Net Configuration: S2Looking (Zero-Flow Off-Nadir 2D Buildings)
+# SGAC-Net Configuration: S2Looking (Zero-Displacement-GT Off-Nadir 2-D Buildings)
 dataset:
   name: S2Looking
   image_size: 1024
   crop_size: 512
   gsd_m: [0.50, 0.80]
-  displacement_gt: false  # Self-supervised alignment via Eq. (7)
+  displacement_gt: false  # Self-supervised alignment via Eq. (10)
   splits:
     train: 3500
     val: 500
     test: 1000
   label_convention:
-    Image1_label1: later_epoch_newly_built   # 67.5% of changed pixels
-    Image2_label2: earlier_epoch_demolished  # 32.5% of changed pixels
+    input_A_Image1_label1: later_epoch_newly_built   # 67.5% of changed pixels -> reverse branch A_w->B
+    input_B_Image2_label2: earlier_epoch_demolished  # 32.5% of changed pixels -> forward branch B->A_w
 
 model:
   encoder:
@@ -26,16 +26,31 @@ model:
     bidirectional: true
     local_radius: 2
     null_unmatched: true
-    out_res: 512  # 9.55 M trainable decoder/alignment parameters
+    film_scale_eta: 0.30
+    out_res: 512  # 9.55 M trainable decoder/alignment parameters (excludes 4 fine-tuned ViT blocks)
 
 training:
   precision: bf16
   optimizer: AdamW
   lr: 2.5e-4
+  backbone_lr: 2.5e-5
   weight_decay: 1.0e-4
   scheduler: cosine
   eta_min: 1.0e-6
   ema_decay: 0.985
   epochs: 20
+  crops_per_epoch: 5600
   batch_size: 8
   grad_accum_steps: 2  # Effective batch size 16
+
+loss_weights:  # Eq. (10) self-supervised objective (lambda_aux = 0)
+  cd:
+    y_any_512: 1.00     # pos_boost=4.0
+    y_early_512: 0.22   # label1 (newly built, A=Image1)
+    y_late_512: 0.22    # label2 (demolished, B=Image2)
+    y_any_128: 0.12
+    scene_ce: 0.08      # label_smoothing=0.05
+  self_supervised_align:
+    sem_cos_unchanged: 0.06
+    tv_smooth: 0.015
+    mag_l1: 0.005

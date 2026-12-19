@@ -1,4 +1,4 @@
-# SGAC-Net Configuration: WallUnalignedCD (Primary 1D Linear Heritage Benchmark)
+# SGAC-Net Configuration: WallUnalignedCD (Primary 1-D Linear Heritage Benchmark)
 dataset:
   name: WallUnalignedCD
   image_size: 512
@@ -18,16 +18,31 @@ model:
   ds_align:
     stages: abc  # Stage A (Cycle-IRLS affine) + Stage B (8-DOF homography + relief) + Stage C (dual-cue fine)
     cauchy_steps: 2
+    cycle_decay_kappa_px: 10.0
+    struct_corr_alpha_s: 0.35
     max_persp_px: 48.0
     max_fine_px: 20.0
-    flow_gate_init: 4.0  # Open initialization under flow supervision (+1.0 for self-supervised alignment)
+    flow_gate_init: 4.0  # Open initialization under displacement supervision (+1.0 for self-supervised alignment)
   da_match:
     bidirectional: true
-    local_radius: 2       # 5x5 neighborhood window on stride-4 feature grid
+    local_radius: 2       # 5x5 neighborhood window on stride-8 and stride-4 feature grids
     null_unmatched: true
     flank_kernel: 11      # 11x11 box-mean center-surround luminance & ExG contrast
     scene_film_classes: 4
+    film_scale_eta: 0.30
     out_res: 128          # 9.33 M trainable decoder/alignment parameters
+
+stage1_encoder_training:
+  epochs: 18
+  batch_size: 16
+  vit_lr: 3.0e-5
+  head_lr: 3.0e-4
+  vit_weight_decay: 0.02
+  head_weight_decay: 0.01
+  loss_weights:
+    bce_pos_weight: 3.0
+    soft_dice: 1.0
+    tangent_cosine: 0.20
 
 training:
   precision: bf16
@@ -36,14 +51,39 @@ training:
   weight_decay: 1.0e-4
   scheduler: cosine
   eta_min: 1.0e-6
-  ema_decay: 0.990
+  ema_decay: 0.992
   epochs: 28
+  warmup_epochs: 4
   batch_size: 16
   augmentations: [dihedral_d4, photometric_jitter, online_shift]
+  online_shift_aug: {max_shift_px: 14.0, max_persp_px: 6.0, prob: 0.55}
   tta_flips: 2          # Original + horizontal flip TTA
+
+loss_weights:  # Eq. (10) multi-task objective
+  cd:
+    y_early: 0.55       # pos_boost=8.0, hard_neg unchanged-wall weighted
+    y_late: 0.55        # pos_boost=8.0, hard_neg unchanged-wall weighted
+    y_any: 1.35         # pos_boost=12.0, hard_neg unchanged-wall weighted
+    y_ep: 0.20          # pos_boost=4.0
+    scene_ce: 0.45      # label_smoothing=0.05
+  displacement_supervised:
+    lambda_align_warmup: 0.50
+    lambda_align_main: 0.22
+    charbonnier_stage_a: 0.25
+    charbonnier_stage_b: 0.35
+    charbonnier_stage_c: 1.00
+    corr_vol_ce_32: 1.20
+    corr_vol_ce_64: 1.60
+    heteroscedastic_nll: 0.08
+  self_supervised_noflow:  # tools/train_wall_noflow.py (zero displacement GT)
+    flow_gate_init: 1.0
+    sem_cos_unchanged: 0.15  # stage weights: 0.25 affine + 0.25 coarse + 1.00 fine
+    tv_smooth: 0.012
+    mag_reg: 0.002
 
 tas_decode:
   tau_win: 0.35
   tau_pix: 0.55
   tau_chunk: 0.50
+  alpha_ep: 0.12
   r_cover_m: 5.0

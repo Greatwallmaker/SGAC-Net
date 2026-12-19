@@ -55,7 +55,7 @@ def evaluate_predictions(records, pred_masks_or_polys, data_root: Path, is_seale
         "p5_hit": 0.0, "p5_tot": 0.0, "r5_hit": 0.0, "r5_tot": 0.0,
         "p2_hit": 0.0, "p2_tot": 0.0, "r2_hit": 0.0, "r2_tot": 0.0,
         "pos_p5_hit": 0.0, "pos_p5_tot": 0.0,
-        "n_pos": 0, "n_neg": 0, "neg_alarms": 0, "neg_alarm_m": 0.0,
+        "n_pos": 0, "n_neg": 0, "neg_alarms": 0, "neg_alarm_m": 0.0, "n_cc": 0,
         "fp_stable": 0.0, "fp_endpoint": 0.0, "fp_unchanged_wall": 0.0, "fp_off_wall": 0.0,
     }
     by_dir = {1: [0.0, 0.0, 0.0, 0.0], 2: [0.0, 0.0, 0.0, 0.0], 3: [0.0, 0.0, 0.0, 0.0]}  # ph, pt, rh, rt
@@ -84,6 +84,7 @@ def evaluate_predictions(records, pred_masks_or_polys, data_root: Path, is_seale
 
         # Evaluate strictly inside valid common FOV (matching official protocol)
         pred_v = pred & valid
+        tot["n_cc"] += count_skeleton_components(pred_v)
         p_m = float(pred_v.sum()) * px_m
         g_m = float(gt.sum()) * px_m
 
@@ -147,11 +148,13 @@ def evaluate_predictions(records, pred_masks_or_polys, data_root: Path, is_seale
         p = ph / max(pt, 1e-8)
         r = rh / max(rt, 1e-8)
         f = 2 * p * r / max(p + r, 1e-8)
-        return {"P": round(p * 100, 2), "R": round(r * 100, 2), "F1": round(f * 100, 2)}
+        q = compute_directional_cl_quality(ph, pt, rh, rt)
+        return {"P": round(p * 100, 2), "R": round(r * 100, 2), "F1": round(f * 100, 2), "Q": q}
 
     fp_tot = max(tot["fp_stable"] + tot["fp_endpoint"] + tot["fp_unchanged_wall"] + tot["fp_off_wall"], 1e-8)
     res = {
         "n_total": tot["n_pos"] + tot["n_neg"], "n_pos": tot["n_pos"], "n_neg": tot["n_neg"],
+        "n_cc": tot["n_cc"],
         "at5m": _prf(tot["p5_hit"], tot["p5_tot"], tot["r5_hit"], tot["r5_tot"]),
         "at2m": _prf(tot["p2_hit"], tot["p2_tot"], tot["r2_hit"], tot["r2_tot"]),
         "pos_only_5m": _prf(tot["pos_p5_hit"], tot["pos_p5_tot"], tot["r5_hit"], tot["r5_tot"]),
@@ -198,7 +201,7 @@ def compute_pixel_cd_metrics(pred_mask: np.ndarray, gt_mask: np.ndarray, valid_m
 
 
 def compute_relaxed_f_metrics(pred_mask: np.ndarray, gt_mask: np.ndarray, radius_px: int = 4) -> dict:
-    """Compute boundary-relaxed Precision, Recall, Relax-F1, and Relax-F2 (Mnih, 2013; Eq. 14).
+    """Compute boundary-relaxed Precision, Recall, Relax-F1, and Relax-F2 (Mnih, 2013).
 
     Used on 50-year cross-era KH-Eval14 corridors with residual film distortion (radius_px=4, ~2.1 m).
     """
@@ -221,7 +224,7 @@ def compute_relaxed_f_metrics(pred_mask: np.ndarray, gt_mask: np.ndarray, radius
 
 
 def compute_directional_cl_quality(p_hit: float, p_tot: float, r_hit: float, r_tot: float) -> float:
-    """Compute directional buffered-line quality CL_Q@delta (Eq. 13, %).
+    """Compute directional buffered-line quality CL_Q@delta (%).
 
     CL_Q = |S(Y_hat) cap B_delta(S(Y))| / (|S(Y_hat)| + |S(Y)| - |S(Y) cap B_delta(S(Y_hat))|)
     """

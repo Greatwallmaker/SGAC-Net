@@ -62,7 +62,7 @@ class DINOv3WallEncoder(nn.Module):
             sys.path.insert(0, hfdeps_dir)
         from transformers import AutoModel
 
-        self.backbone = AutoModel.from_pretrained(dinov3_dir, local_files_only=True)
+        self.backbone = AutoModel.from_pretrained(dinov3_dir, local_files_only=Path(dinov3_dir).exists())
         cfg = self.backbone.config
         self.hidden_size = int(cfg.hidden_size)
         self.patch_size = int(cfg.patch_size)

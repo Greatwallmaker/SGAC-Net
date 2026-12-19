@@ -195,7 +195,7 @@ def run_control(warp_mode: str, args):
         model.eval()
         out_p = {}
         for b in loader:
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 lg = model(
                     b["sem_a"].cuda(), b["sem_b"].cuda(), b["f_a"].cuda(), b["f_b"].cuda(),
                     b["ra"].cuda(), b["rb"].cuda(), b["fl"].cuda() if use_romav2 else None,
@@ -229,7 +229,7 @@ def run_control(warp_mode: str, args):
         model.train()
         for b in tr_loader:
             opt.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 lg = model(
                     b["sem_a"].cuda(), b["sem_b"].cuda(), b["f_a"].cuda(), b["f_b"].cuda(),
                     b["ra"].cuda(), b["rb"].cuda(), b["fl"].cuda() if use_romav2 else None,
@@ -284,7 +284,9 @@ def run_control(warp_mode: str, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--epochs", type=int, default=25)
+    ap.add_argument("--mode", choices=["raw", "romav2", "all"], default="raw",
+                    help="Run unaligned raw control, offline RoMa v2 control, or both.")
+    ap.add_argument("--epochs", type=int, default=28)
     ap.add_argument("--data_root", type=Path, default=DATA_ROOT)
     ap.add_argument("--pack_dir", type=Path, default=PACK_DIR)
     ap.add_argument("--align_dir", type=Path, default=ALIGN_DIR)
@@ -292,8 +294,10 @@ def main():
     ap.add_argument("--out_dir", type=Path, default=OUT_BASE)
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    run_control("raw", args)
-    run_control("romav2", args)
+    if args.mode in ("raw", "all"):
+        run_control("raw", args)
+    if args.mode in ("romav2", "all"):
+        run_control("romav2", args)
 
 
 if __name__ == "__main__":

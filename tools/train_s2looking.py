@@ -208,7 +208,7 @@ def evaluate_s2(model, loader, thrs=(0.35, 0.45, 0.50, 0.55, 0.65), use_tta: boo
         # t1, t2: (1, 4, 3, 512, 512) -> (4, 3, 512, 512)
         x1 = t1[0].cuda(non_blocking=True)
         x2 = t2[0].cuda(non_blocking=True)
-        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             pr = torch.sigmoid(model(x1, x2)["logit_any_512"].float())[:, 0]  # (4, 512, 512)
             if use_tta:
                 pr2 = torch.flip(torch.sigmoid(model(torch.flip(x1, [-1]), torch.flip(x2, [-1]))["logit_any_512"].float())[:, 0], [-1])
@@ -241,7 +241,8 @@ def main():
     ap.add_argument("--unfreeze_last_n", type=int, default=4)
     ap.add_argument("--resume_ckpt", type=Path, default=None)
     ap.add_argument("--lr_scale", type=float, default=1.0)
-    ap.add_argument("--use_ema", action="store_true")
+    ap.add_argument("--use_ema", dest="use_ema", action="store_true", default=True, help="Enable EMA (default: True, decay=0.985).")
+    ap.add_argument("--no_ema", dest="use_ema", action="store_false", help="Disable EMA.")
     ap.add_argument("--use_aligner", type=int, default=1)
     ap.add_argument("--out_tag", type=str, default=None)
     ap.add_argument("--data_root", type=Path, default=S2_ROOT)
@@ -285,7 +286,7 @@ def main():
         for i, (im1, im2, y, y1, y2, sc) in enumerate(tr_loader):
             im1, im2 = im1.cuda(non_blocking=True), im2.cuda(non_blocking=True)
             y, y1, y2, sc = y.cuda(non_blocking=True), y1.cuda(non_blocking=True), y2.cuda(non_blocking=True), sc.cuda(non_blocking=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 out = model(im1, im2, detach_flow=(ep < 2))
             if args.arch == "sgac":
                 l_cd = (

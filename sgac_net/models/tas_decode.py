@@ -1,4 +1,4 @@
-"""TAS-Decode: Deterministic Topology-Aware Skeleton Decoding for 1-D Centerlines.
+"""TAS-Decode: Topology-Aware Skeleton Decoding for 1-D Centerlines.
 
 Converts native-T2 128x128 directional change probabilities into crisp 1-pixel
 512x512 native-T2 centerlines under four interpretable scalar parameters:
@@ -66,9 +66,9 @@ def decode_one_tile(
     p_win: float,
     dx: float,
     dy: float,
-    tau_win: float = 0.25,
-    tau_pix: float = 0.30,
-    tau_chunk: float = 0.48,
+    tau_win: float = 0.35,
+    tau_pix: float = 0.55,
+    tau_chunk: float = 0.50,
     alpha_ep: float = 0.12,
     r_cover_m: float = 5.0,
 ) -> np.ndarray:

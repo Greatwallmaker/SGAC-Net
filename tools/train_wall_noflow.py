@@ -116,7 +116,7 @@ def eval_sealed_registration(model, test_rows, pack_dir: Path, data_root: Path):
         ob = batch["ob"].to(dev)
         ra = batch["ra"].to(dev)
         rb = batch["rb"].to(dev)
-        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             out = model(sem_a, sem_b, f_a, f_b, wa, wb, oa, ob, ra, rb)
         fl = out["flow_ba"].float().cpu().numpy()
 
@@ -167,7 +167,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--init_gate", type=float, default=1.0, help="Initial flow_gate_logit (1.0 -> sigmoid=0.73)")
-    ap.add_argument("--out_dir", type=Path, default=Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall_noflow")))
+    ap.add_argument("--out_dir", type=Path, default=Path(os.environ.get("SGAC_OUT_WALL_NOFLOW", str(Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall")) / "noflow"))))
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -233,7 +233,7 @@ def main():
             batch["flow_gt"] = torch.zeros_like(batch["flow_gt"])
 
             opt.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 out = model(
                     batch["sem_a"], batch["sem_b"], batch["f_a"], batch["f_b"],
                     batch["wa"], batch["wb"], batch["oa"], batch["ob"],
@@ -328,7 +328,7 @@ def main():
     print(f"VAL_core Align (232): med={al_val_core['pos_med_m']}m p90={al_val_core['pos_p90_m']}m <=2m={al_val_core['pos_le2m_pct']}% <=5m={al_val_core['pos_le5m_pct']}%", flush=True)
     print(f"TEST Reg (276 pos): {reg_test['changed_pos']}", flush=True)
     print(f"TEST Reg (440 all): {reg_test['all_flow']}", flush=True)
-    print(f"TEST_full (659): P={tf['at5m']['P']:.2f}% R={tf['at5m']['R']:.2f}% clF1@5m={tf['at5m']['F1']:.2f}% clF1@2m={tf['at2m']['F1']:.2f}% FA={tf['stable_alarms']['count']}/{tf['n_neg']} FA_len={tf['stable_alarms'].get('total_len_m', 0):.1f}m", flush=True)
+    print(f"TEST_full (659): P={tf['at5m']['P']:.2f}% R={tf['at5m']['R']:.2f}% clF1@5m={tf['at5m']['F1']:.2f}% clF1@2m={tf['at2m']['F1']:.2f}% FA={tf['stable_alarms']['count']}/{tf['n_neg']} FA_len={tf['stable_alarms'].get('alarm_meters', 0):.1f}m", flush=True)
 
 
 if __name__ == "__main__":

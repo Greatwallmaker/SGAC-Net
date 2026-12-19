@@ -1,6 +1,6 @@
 """Stage 1 Trainer & Feature Exporter: Leak-Free Single-Date Native Great Wall Backbone.
 
-Strictly uses ONLY `train` native views from `dataset_3799/samples_dev.jsonl` for optimization
+Strictly uses ONLY `train` native views from `WallUnalignedCD/samples_dev.jsonl` for optimization
 and `val` native views for early stopping / gate verification (`val IoU >= 0.68`, `F1@2m >= 85%`).
 Never reads `sealed_test` labels (exports sealed_test features strictly from `requests.json` A/B PNGs!).
 
@@ -187,7 +187,7 @@ def evaluate_val(model, loader, device):
     cl_tp_p = cl_tot_p = cl_tp_g = cl_tot_g = 0
     for rgb, y256, m256, _, _, dxs, dys in loader:
         rgb = rgb.to(device, non_blocking=True)
-        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             out = model(rgb)
         probs = torch.sigmoid(out["wall_logit"]).float().cpu().numpy()[:, 0]
         ys = y256.numpy()[:, 0]
@@ -266,7 +266,7 @@ def export_all_views(model, data_root: Path, out_dir: Path, device, bs: int = 32
             mm_rgb[i0 + k] = r256.transpose(2, 0, 1)
         x = torch.from_numpy(np.stack([im.transpose(2, 0, 1) for im in imgs], axis=0)).float().div_(255.0).to(device)
         # 2-way flip TTA for super-clean exported features & wall probabilities
-        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             o1 = model(x)
             o2 = model(torch.flip(x, dims=[-1]))
         sem = 0.5 * (o1["sem"].float() + torch.flip(o2["sem"].float(), dims=[-1]))
@@ -322,7 +322,7 @@ def main():
 
     if not args.export_only:
         views = collect_unique_dev_views(DATA_ROOT)
-        # Filter out views whose native wall label is completely unknown (e.g. 杨丈子 label_B)
+        # Filter out views whose native wall label is largely unobserved (< 70% valid pixels)
         def _keep_labeled(vlist):
             kept = []
             for it in vlist:
@@ -369,7 +369,7 @@ def main():
                 ori128 = ori128.to(device, non_blocking=True)
                 omask128 = omask128.to(device, non_blocking=True)
                 opt.zero_grad(set_to_none=True)
-                with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     out = model(rgb)
                     loss, lb, ld, lo = wall_loss_fn(out["wall_logit"], y256, m256, out["orient_xy"], ori128, omask128)
                 loss.backward()

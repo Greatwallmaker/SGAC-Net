@@ -5,6 +5,8 @@ from .eval_metrics import (
     rasterize_polylines_512,
     compute_relaxed_f_metrics,
     compute_pixel_cd_metrics,
+    compute_directional_cl_quality,
+    count_skeleton_components,
 )
 
 __all__ = [
@@ -12,4 +14,6 @@ __all__ = [
     "rasterize_polylines_512",
     "compute_relaxed_f_metrics",
     "compute_pixel_cd_metrics",
+    "compute_directional_cl_quality",
+    "count_skeleton_components",
 ]

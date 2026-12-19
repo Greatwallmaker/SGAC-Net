@@ -27,6 +27,6 @@ The WallUnalignedCD (including WallUnalignedCD-Reg) and KH23 (including
 KH-Train9 and KH-Eval14) benchmark datasets and annotations are distributed
 for non-commercial academic and cultural heritage conservation research under
 CC BY-NC-SA 4.0 subject to the bilingual Data Use Agreement
-(docs/DATA_USE_AGREEMENT.md) via Zenodo Restricted Access. Users must comply
+(docs/DATA_USE_AGREEMENT.md) via Hugging Face Gated Access (DOI: 10.57967/hf/12484). Users must comply
 with the respective licenses of upstream imagery and pretrained weights
 (including DINOv3 ViT-L/16 SAT-493M, WRCD, S2Looking, and USGS KH-9 Hexagon).

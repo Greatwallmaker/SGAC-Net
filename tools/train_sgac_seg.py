@@ -324,7 +324,7 @@ def main():
         out = [None] * n_tot
         for x, _, _, _, _, idxs in loader:
             x = x.cuda(non_blocking=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 pr = torch.sigmoid(net(x)["logit_512"].float())[:, 0]
                 if use_tta:
                     pr2 = torch.flip(torch.sigmoid(net(torch.flip(x, [-1]))["logit_512"].float())[:, 0], [-1])
@@ -340,7 +340,7 @@ def main():
         for i, (x, fg, val, ori, om, _) in enumerate(tr_l):
             x, fg, val = x.cuda(non_blocking=True), fg.cuda(non_blocking=True), val.cuda(non_blocking=True)
             ori, om = ori.cuda(non_blocking=True), om.cuda(non_blocking=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = model(x)
             l512 = masked_bce_dice(o["logit_512"], fg, val, pos_w=4.0)
             l256 = masked_bce_dice(o["wall_logit_256"], fg, val, pos_w=3.5)
@@ -363,7 +363,7 @@ def main():
             ema.eval(); tp = fp = fn = 0
             with torch.inference_mode():
                 for x, fg, val, _, _, _ in va_l:
-                    with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                         pr = (torch.sigmoid(ema(x.cuda(non_blocking=True))["logit_512"].float()) >= 0.5).cpu()
                     v = val > 0.5; g = (fg > 0.5) & v; p_ = pr & v
                     tp += int((p_ & g).sum()); fp += int((p_ & ~g).sum()); fn += int(((~p_) & g).sum())

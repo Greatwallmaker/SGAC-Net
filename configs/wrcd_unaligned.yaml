@@ -1,4 +1,4 @@
-# SGAC-Net Configuration: WRCD-Unaligned & Zero-Shot Native WRCD (1D Roads)
+# SGAC-Net Configuration: WRCD-Unaligned & Zero-Shot Native WRCD (1-D Roads)
 dataset:
   name: WRCD-Unaligned
   image_size: 512
@@ -13,17 +13,30 @@ dataset:
 model:
   encoder:
     backbone: dinov3-vitl16-pretrain-sat493m  # frozen during Stage-2 training
+    stage1_unfreeze_last_n: 6
     sem_dim: 128
     feat_dim: 64
   ds_align:
     stages: abc
-    flow_gate_init: 4.0  # Open initialization for +/-25 px perspective shifts under flow supervision
+    max_persp_px: 48.0
+    max_fine_px: 20.0
+    flow_gate_init: 4.0  # Open initialization for +/-25 px perspective shifts under displacement supervision
   da_match:
     bidirectional: true
     local_radius: 2
     null_unmatched: true
     flank_kernel: 11
+    film_scale_eta: 0.30
     out_res: 512  # 9.55 M trainable parameters (with lightweight 512x512 skip refinement head)
+
+stage1_encoder_training:
+  epochs: 12
+  vit_lr: 3.0e-5
+  head_lr: 3.0e-4
+  weight_decay: 1.0e-4
+  loss_weights:
+    bce_plus_dice: 1.0
+    tangent_cosine: 0.25
 
 training:
   precision: bf16
@@ -34,5 +47,23 @@ training:
   eta_min: 1.0e-6
   ema_decay: 0.990
   epochs: 30
+  warmup_epochs: 4
   batch_size: 8
+  online_shift_aug: {max_shift_px: 12.0, max_persp_px: 8.0, prob: 0.50}
   zero_shot_eval_native_wrcd: true
+
+loss_weights:  # Eq. (10) multi-task objective
+  cd:
+    y_any_512: 1.20     # pos_boost=9.0
+    y_early_512: 0.45   # pos_boost=8.0
+    y_late_512: 0.45    # pos_boost=8.0
+    y_any_128: 0.50     # pos_boost=9.0
+    scene_ce: 0.30      # label_smoothing=0.05
+  displacement_supervised:
+    lambda_align_warmup: 0.50
+    lambda_align_main: 0.22
+    charbonnier_stage_a: 0.30
+    charbonnier_stage_b: 0.40
+    charbonnier_stage_c: 1.00
+    corr_vol_ce_32: 1.20
+    corr_vol_ce_64: 1.60

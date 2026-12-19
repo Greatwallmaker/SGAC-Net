@@ -206,7 +206,7 @@ class DualScaleStructAligner(nn.Module):
         use_cyc_irls: bool = True,
     ):
         super().__init__()
-        assert align_stage in ("a", "ab", "ac", "abc")
+        assert align_stage in ("a", "ab", "ac", "c", "abc")
         self.max_persp_px = max_persp_px
         self.max_fine_px = max_fine_px
         self.align_stage = align_stage
@@ -357,92 +357,98 @@ class DualScaleStructAligner(nn.Module):
         ob32 = F.avg_pool2d(ori_b, 4)
 
         # ---- Stage A: Unbiased +-64px Displacement Volume + Bidirectional Cycle-Weighted 2-Step IRLS Affine ----
-        qa = F.normalize((sem_a + self.desc32_res(torch.cat([sem_a, sa32, oa32], dim=1))).float(), dim=1, eps=1e-5)
-        qb = F.normalize((sem_b + self.desc32_res(torch.cat([sem_b, sb32, ob32], dim=1))).float(), dim=1, eps=1e-5)
-
-        temp = self.log_temp.exp().clamp(8.0, 45.0)
-        disp_ba, sim_ba, ent_ba, vol32_logits = self._local_disp_32(qb, qa, temp)
-        disp_ab, _, _, _ = self._local_disp_32(qa, qb, temp)
-
-        # Bidirectional geometric cycle check: p_b -> p_a = p_b + disp_ba -> p_b' = p_a + disp_ab(p_a)
-        grid32 = self.grid32.expand(B, -1, -1)  # (B, 1024, 2)
-        g_a = grid32.view(B, 32, 32, 2) + disp_ba.permute(0, 2, 3, 1) / 256.0
-        inb = ((g_a[..., 0].abs() < 0.96) & (g_a[..., 1].abs() < 0.96)).float()
-        dab_at_a = F.grid_sample(disp_ab, g_a, mode="bilinear", padding_mode="zeros", align_corners=False)
-        cyc_px = torch.linalg.vector_norm(disp_ba + dab_at_a, dim=1)  # (B, 32, 32)
-        cyc_score = torch.exp(-cyc_px / 10.0) * inb
-
-        dst_xy = grid32 + disp_ba.flatten(2).transpose(1, 2) / 256.0
-
-        inlier_in = torch.stack([
-            cyc_score,
-            sim_ba.clamp_min(0.0),
-            ent_ba,
-            sb32[:, 0].float(),
-        ], dim=1)
-        if self.use_cyc_irls:
-            w1 = torch.sigmoid(self.inlier_head(inlier_in)).flatten(1) * (cyc_score.detach() * sim_ba.detach().clamp_min(0.0).square() + 1e-4).flatten(1)
-            # Step 1 Affine + Step 2 Cauchy-reweighted IRLS Affine
-            M1 = self._solve_weighted_affine(grid32, dst_xy, w1, lam=2e-3)
-            ones32 = torch.ones((B, 1024, 1), device=sem_b.device, dtype=torch.float32)
-            pred1 = torch.bmm(torch.cat([grid32, ones32], dim=-1), M1)
-            res1 = torch.linalg.vector_norm(pred1 - dst_xy, dim=-1)
-            sig_r = self.log_irls_sigma.exp().clamp(0.015, 0.25)
-            w2 = w1 / (1.0 + (res1 / sig_r).square())
-            M2 = self._solve_weighted_affine(grid32, dst_xy, w2, lam=1.5e-3)
-        else:
-            # Uniform-weight single-step affine ablation (no cycle weighting, no IRLS reweighting)
-            w_unif = inb.flatten(1) + 1e-3
-            M2 = self._solve_weighted_affine(grid32, dst_xy, w_unif, lam=2e-3)
-
-        grid64 = self.grid64.expand(B, -1, -1)
-        ones64 = torch.ones((B, 4096, 1), device=sem_b.device, dtype=torch.float32)
-        dst64 = torch.bmm(torch.cat([grid64, ones64], dim=-1), M2)
-        flow_affine = ((dst64 - grid64) * 256.0).view(B, 64, 64, 2).permute(0, 3, 1, 2).contiguous()
-        m_score = cyc_score.flatten(1)
-
-        if self.align_stage == "a":
-            zeros_ls = torch.zeros((B, 1, 64, 64), device=sem_b.device, dtype=torch.float32)
-            zeros_v64 = torch.zeros((B, 49, 64, 64), device=sem_b.device, dtype=torch.float32)
-            return {
-                "flow_affine": flow_affine,
-                "flow_coarse": flow_affine,
-                "flow_ba": flow_affine,
-                "vol32_logits": vol32_logits,
-                "vol64_logits": zeros_v64,
-                "log_sigma": zeros_ls,
-                "m_score_32": m_score.view(B, 1, 32, 32),
-            }
-
-        # ---- Stage B: Post-Affine Local Correlation -> 8-DOF Perspective + Smooth Coarse Residual ----
-        if self.align_stage == "ac":
+        if self.align_stage == "c":
+            flow_affine = torch.zeros((B, 2, 64, 64), device=sem_b.device, dtype=torch.float32)
             flow_coarse = flow_affine
+            vol32_logits = torch.zeros((B, len(self.offs_g), 32, 32), device=sem_b.device, dtype=torch.float32)
+            m_score = torch.ones((B, 1024), device=sem_b.device, dtype=torch.float32)
         else:
-            qa_w = warp_b_from_a(qa, flow_affine)
-            sa32_w = warp_b_from_a(sa32.float(), flow_affine)
-            c32 = self.corr32(qb, qa_w)
-            sb_c = self.sem_compress(sem_b)
-            sa_c = warp_b_from_a(self.sem_compress(sem_a), flow_affine)
-            hb = self.stage_b_enc(torch.cat([c32.to(sem_b.dtype), sb_c, sa_c, sb32, sa32_w.to(sem_b.dtype)], dim=1))
+            qa = F.normalize((sem_a + self.desc32_res(torch.cat([sem_a, sa32, oa32], dim=1))).float(), dim=1, eps=1e-5)
+            qb = F.normalize((sem_b + self.desc32_res(torch.cat([sem_b, sb32, ob32], dim=1))).float(), dim=1, eps=1e-5)
 
-            delta_corners = torch.tanh(self.persp_head(hb)).view(B, 4, 2) * self.max_persp_px
-            flow_persp = perspective_corners_to_flow(delta_corners, size=64)
-            flow_res8 = torch.tanh(self.coarse_res_head(hb).float()) * 24.0
-            flow_res64 = F.interpolate(flow_res8, size=(64, 64), mode="bilinear", align_corners=False)
-            flow_coarse = flow_affine + flow_persp + flow_res64
+            temp = self.log_temp.exp().clamp(8.0, 45.0)
+            disp_ba, sim_ba, ent_ba, vol32_logits = self._local_disp_32(qb, qa, temp)
+            disp_ab, _, _, _ = self._local_disp_32(qa, qb, temp)
 
-        if self.align_stage == "ab":
-            zeros_ls = torch.zeros((B, 1, 64, 64), device=sem_b.device, dtype=torch.float32)
-            zeros_v64 = torch.zeros((B, 49, 64, 64), device=sem_b.device, dtype=torch.float32)
-            return {
-                "flow_affine": flow_affine,
-                "flow_coarse": flow_coarse,
-                "flow_ba": flow_coarse,
-                "vol32_logits": vol32_logits,
-                "vol64_logits": zeros_v64,
-                "log_sigma": zeros_ls,
-                "m_score_32": m_score.view(B, 1, 32, 32),
-            }
+            # Bidirectional geometric cycle check: p_b -> p_a = p_b + disp_ba -> p_b' = p_a + disp_ab(p_a)
+            grid32 = self.grid32.expand(B, -1, -1)  # (B, 1024, 2)
+            g_a = grid32.view(B, 32, 32, 2) + disp_ba.permute(0, 2, 3, 1) / 256.0
+            inb = ((g_a[..., 0].abs() < 0.96) & (g_a[..., 1].abs() < 0.96)).float()
+            dab_at_a = F.grid_sample(disp_ab, g_a, mode="bilinear", padding_mode="zeros", align_corners=False)
+            cyc_px = torch.linalg.vector_norm(disp_ba + dab_at_a, dim=1)  # (B, 32, 32)
+            cyc_score = torch.exp(-cyc_px / 10.0) * inb
+
+            dst_xy = grid32 + disp_ba.flatten(2).transpose(1, 2) / 256.0
+
+            inlier_in = torch.stack([
+                cyc_score,
+                sim_ba.clamp_min(0.0),
+                ent_ba,
+                sb32[:, 0].float(),
+            ], dim=1)
+            if self.use_cyc_irls:
+                w1 = torch.sigmoid(self.inlier_head(inlier_in)).flatten(1) * (cyc_score.detach() * sim_ba.detach().clamp_min(0.0).square() + 1e-4).flatten(1)
+                # Step 1 Affine + Step 2 Cauchy-reweighted IRLS Affine
+                M1 = self._solve_weighted_affine(grid32, dst_xy, w1, lam=2e-3)
+                ones32 = torch.ones((B, 1024, 1), device=sem_b.device, dtype=torch.float32)
+                pred1 = torch.bmm(torch.cat([grid32, ones32], dim=-1), M1)
+                res1 = torch.linalg.vector_norm(pred1 - dst_xy, dim=-1)
+                sig_r = self.log_irls_sigma.exp().clamp(0.015, 0.25)
+                w2 = w1 / (1.0 + (res1 / sig_r).square())
+                M2 = self._solve_weighted_affine(grid32, dst_xy, w2, lam=1.5e-3)
+            else:
+                # Uniform-weight single-step affine ablation (no cycle weighting, no IRLS reweighting)
+                w_unif = inb.flatten(1) + 1e-3
+                M2 = self._solve_weighted_affine(grid32, dst_xy, w_unif, lam=2e-3)
+
+            grid64 = self.grid64.expand(B, -1, -1)
+            ones64 = torch.ones((B, 4096, 1), device=sem_b.device, dtype=torch.float32)
+            dst64 = torch.bmm(torch.cat([grid64, ones64], dim=-1), M2)
+            flow_affine = ((dst64 - grid64) * 256.0).view(B, 64, 64, 2).permute(0, 3, 1, 2).contiguous()
+            m_score = cyc_score.flatten(1)
+
+            if self.align_stage == "a":
+                zeros_ls = torch.zeros((B, 1, 64, 64), device=sem_b.device, dtype=torch.float32)
+                zeros_v64 = torch.zeros((B, 49, 64, 64), device=sem_b.device, dtype=torch.float32)
+                return {
+                    "flow_affine": flow_affine,
+                    "flow_coarse": flow_affine,
+                    "flow_ba": flow_affine,
+                    "vol32_logits": vol32_logits,
+                    "vol64_logits": zeros_v64,
+                    "log_sigma": zeros_ls,
+                    "m_score_32": m_score.view(B, 1, 32, 32),
+                }
+
+            # ---- Stage B: Post-Affine Local Correlation -> 8-DOF Perspective + Smooth Coarse Residual ----
+            if self.align_stage == "ac":
+                flow_coarse = flow_affine
+            else:
+                qa_w = warp_b_from_a(qa, flow_affine)
+                sa32_w = warp_b_from_a(sa32.float(), flow_affine)
+                c32 = self.corr32(qb, qa_w)
+                sb_c = self.sem_compress(sem_b)
+                sa_c = warp_b_from_a(self.sem_compress(sem_a), flow_affine)
+                hb = self.stage_b_enc(torch.cat([c32.to(sem_b.dtype), sb_c, sa_c, sb32, sa32_w.to(sem_b.dtype)], dim=1))
+
+                delta_corners = torch.tanh(self.persp_head(hb)).view(B, 4, 2) * self.max_persp_px
+                flow_persp = perspective_corners_to_flow(delta_corners, size=64)
+                flow_res8 = torch.tanh(self.coarse_res_head(hb).float()) * 24.0
+                flow_res64 = F.interpolate(flow_res8, size=(64, 64), mode="bilinear", align_corners=False)
+                flow_coarse = flow_affine + flow_persp + flow_res64
+
+            if self.align_stage == "ab":
+                zeros_ls = torch.zeros((B, 1, 64, 64), device=sem_b.device, dtype=torch.float32)
+                zeros_v64 = torch.zeros((B, 49, 64, 64), device=sem_b.device, dtype=torch.float32)
+                return {
+                    "flow_affine": flow_affine,
+                    "flow_coarse": flow_coarse,
+                    "flow_ba": flow_coarse,
+                    "vol32_logits": vol32_logits,
+                    "vol64_logits": zeros_v64,
+                    "log_sigma": zeros_ls,
+                    "m_score_32": m_score.view(B, 1, 32, 32),
+                }
 
         # ---- Stage C: 64x64 RGB-Edge + Structure/Orientation Fine Correlation Volume + Explicit Soft-Argmax ----
         sa128 = F.avg_pool2d(struct_a, 2)

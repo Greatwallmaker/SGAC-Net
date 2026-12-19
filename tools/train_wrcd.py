@@ -1,15 +1,15 @@
 """Unified SGAC-Net Pipeline on WRCD & WRCD-Unaligned (ISPRS'25 ChangeRD +-25px Perspective Protocol).
 
-Two clean stages (100% identical architecture to WallUnalignedCD — zero dataset-specific hacks!):
+Two clean stages (100% identical architecture to WallUnalignedCD; zero dataset-specific hacks):
   1. `--stage enc`: Train shared leak-free `DINOv3WallEncoder` (official DINOv3 ViT-L/16 SAT-493M)
      strictly on `WRCD train_fit (756)` single-date road views (`label_A_raw`, `label_B`),
      and pack `(sem 32x32, f 128x128, struct 256x256, ori 128x128, rgb256)` for ALL views
      (`A_raw`, `A_offset`, `B`) of `train + test`.
   2. `--stage sgac --unaligned {0, 1}`: Train single-model `SGACNet(out_res=512, use_aligner=True)`
      on `WRCD` (unaligned=0) or `WRCD-Unaligned` (unaligned=1) with direction-asymmetric road
-     change supervision (removed vs newly-built road) + hard unchanged-road mining!
-  3. `--stage dinov3_ctrl --unaligned {0, 1}`: Train exact same-backbone `DINOv3-SiamUNet` control
-     on `WRCD` / `WRCD-Unaligned` for rigorous controlled ablation!
+     change supervision (removed vs newly-built road) + hard unchanged-road mining. When
+     `--unaligned 1`, also runs zero-shot transfer evaluation on native WRCD test pairs.
+  3. `--stage all` (default): Runs `--stage enc` followed by `--stage sgac`.
 
 Evaluates EVERY method on official WRCD `test (980)` under BOTH:
   - Standard pixel road-CD metrics: P, R, F1, IoU
@@ -180,7 +180,7 @@ def run_stage_enc(args):
             model.train(); opt.zero_grad(set_to_none=True); t0 = time.time(); n_b = len(tr_loader)
             for i, (rgb, m256, ori, vm) in enumerate(tr_loader):
                 rgb, m256, ori, vm = rgb.cuda(), m256.cuda(), ori.cuda(), vm.cuda()
-                with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     o = model(rgb)
                 lg = o["wall_logit"].float()
                 w = 1.0 + 4.0 * m256
@@ -197,7 +197,7 @@ def run_stage_enc(args):
             model.eval(); tp = fp = fn = 0
             with torch.inference_mode():
                 for rgb, m256, _, _ in va_loader:
-                    with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                         pr = torch.sigmoid(model(rgb.cuda())["wall_logit"].float()).cpu() >= 0.5
                     g = m256 >= 0.5
                     tp += int((pr & g).sum()); fp += int((pr & ~g).sum()); fn += int(((~pr) & g).sum())
@@ -238,7 +238,7 @@ def run_stage_enc(args):
             chunk = views[i0:i0 + bs]
             imgs = [np.asarray(Image.open(args.data_dir / rel).convert("RGB"), dtype=np.uint8) for _, rel in chunk]
             x = torch.from_numpy(np.stack(imgs)).permute(0, 3, 1, 2).float().cuda() / 255.0
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = model(x)
             mm_sem[i0:i0 + len(chunk)] = o["sem"].float().cpu().numpy().astype(np.float16)
             mm_f[i0:i0 + len(chunk)] = o["f"].float().cpu().numpy().astype(np.float16)
@@ -429,14 +429,14 @@ def run_stage_sgac(args):
             sta, stb = b["sa"].to(dev), b["sb"].to(dev)
             oa, ob = b["oa"].to(dev), b["ob"].to(dev)
             ra, rb = b["ra"].to(dev), b["rb"].to(dev)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = net(sa, sb, fa, fb, sta, stb, oa, ob, ra, rb)
             pr = torch.sigmoid(o["logit_any_512"].float())[:, 0]
             if use_tta:
                 def _hf(x): return torch.flip(x, [-1])
                 def _hfo(x):
                     y = torch.flip(x, [-1]).clone(); y[:, 1] = -y[:, 1]; return y
-                with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     o2 = net(_hf(sa), _hf(sb), _hf(fa), _hf(fb), _hf(sta), _hf(stb), _hfo(oa), _hfo(ob), _hf(ra), _hf(rb))
                 pr = 0.5 * (pr + torch.flip(torch.sigmoid(o2["logit_any_512"].float()), [-1])[:, 0])
             pr_np = pr.cpu().numpy()
@@ -463,7 +463,7 @@ def run_stage_sgac(args):
                 b = apply_online_synthetic_shift_to_a(b, max_shift_px=12.0, max_persp_px=8.0, prob=0.50)
                 b["sa"] = b["wa"]
             opt.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = model(b["sem_a"], b["sem_b"], b["f_a"], b["f_b"], b["sa"], b["sb"], b["oa"], b["ob"], b["ra"], b["rb"], detach_flow=(ep < 4))
             l_cd = (
                 1.2 * _bce_dice(o["logit_any_512"], b["y_any"], b["uw"], 9.0)
@@ -517,13 +517,25 @@ def run_stage_sgac(args):
         "align_val_med_px": al_va, "align_test_med_px": al_te,
         "val": m_val, "test": m_tst, "test_at_050": m_tst50,
     }
+    if args.unaligned:
+        te_nat_ds = WRCDPairDataset(te_names, args.data_dir, pack_dir, unaligned=False, augment=False)
+        te_nat_loader = DataLoader(te_nat_ds, batch_size=8, shuffle=False, num_workers=2, pin_memory=True)
+        pt_nat, _ = _predict(ema, te_nat_loader, use_tta=True)
+        m_nat = eval_wrcd_metrics(pt_nat, te_names, args.data_dir, thr=best_thr)
+        rep["test_native_zero_shot"] = m_nat
+        print(
+            f"[{tag}] ZERO-SHOT NATIVE WRCD (thr={best_thr:.2f}) | "
+            f"pix F1={m_nat['pixel']['F1']:.2f}% IoU={m_nat['pixel']['IoU']:.2f}% | "
+            f"cl F1@5m={m_nat['centerline_5m']['F1']:.2f}% UT-FAR={m_nat['ut_far']:.2f}%",
+            flush=True,
+        )
     (out_dir / "report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
     print(f"[{tag}] FINAL (thr={best_thr:.2f}, al_test={al_te:.2f}px) | TEST pix P={m_tst['pixel']['P']:.2f}% R={m_tst['pixel']['R']:.2f}% F1={m_tst['pixel']['F1']:.2f}% IoU={m_tst['pixel']['IoU']:.2f}% | TEST cl F1@5m={m_tst['centerline_5m']['F1']:.2f}% F1@2m={m_tst['centerline_2m']['F1']:.2f}%", flush=True)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", required=True, choices=["enc", "sgac"])
+    ap.add_argument("--stage", default="all", choices=["enc", "sgac", "all"])
     ap.add_argument("--unaligned", type=int, default=1)
     ap.add_argument("--enc_epochs", type=int, default=12)
     ap.add_argument("--epochs", type=int, default=30)
@@ -532,9 +544,9 @@ def main():
     ap.add_argument("--out_base", type=Path, default=OUT_BASE)
     args = ap.parse_args()
     random.seed(42); np.random.seed(42); torch.manual_seed(42)
-    if args.stage == "enc":
+    if args.stage in ("enc", "all"):
         run_stage_enc(args)
-    else:
+    if args.stage in ("sgac", "all"):
         run_stage_sgac(args)
 
 

@@ -19,11 +19,32 @@ inference:
 
 few_shot_adaptation:
   epochs: 12
+  epoch_samples: 1200
   unfreeze_top_vit_blocks: 4
   backbone_lr: 2.0e-5
+  backbone_weight_decay: 0.01
   decoder_lr: 1.5e-4
+  decoder_weight_decay: 1.0e-4
+  micro_batch: 2
   effective_batch_size: 16
   pos_weight: 10.0
   ema_decay: 0.990
+  flow_gate_init: 0.0  # Neutral gate init for cross-era self-supervised alignment
   self_supervised_ds_align: true
   target_branch: y_early  # Disappearance-specific reverse-matched stream (dir=1)
+
+loss_weights:  # Eq. (10) joint cross-era adaptation objective
+  cd:
+    y_any_512: 1.00
+    y_early_512: 0.35
+    y_late_512: 0.15
+    y_any_128: 0.20
+    scene_ce: 0.10      # label_smoothing=0.05
+  aux_single_date:
+    lambda_aux: 0.35    # wall BCE+Dice (pos_weight=3.0) + 0.10 tangent cosine per epoch
+    wall_pos_weight: 3.0
+    tangent_cosine_per_epoch: 0.10
+  self_supervised_align:
+    sem_cos_unchanged: 0.06
+    tv_smooth: 0.015
+    mag_l2: 0.005

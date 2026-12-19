@@ -128,6 +128,16 @@ ABLATION_SPECS = {
         "loss_kw": {"use_vol_ce": True, "use_dir_loss": True, "plain_loss": False},
         "desc": "DA-Match w/o 4-Class Scene FiLM only (Flank Radiometric Contrast kept)",
     },
+    "ds_stage_c": {
+        "model_kw": {"use_aligner": True, "align_stage": "c"},
+        "loss_kw": {"use_vol_ce": True, "use_vol32": False, "use_vol64": True, "use_dir_loss": True, "plain_loss": False},
+        "desc": "DS-Align Stage C only (direct dense displacement, w/o Stages A+B)",
+    },
+    "da_unidir": {
+        "model_kw": {"use_aligner": True, "bidir_match": False},
+        "loss_kw": {"use_vol_ce": True, "use_dir_loss": True, "plain_loss": False},
+        "desc": "DA-Match Unidirectional matching only (forward B->A_w)",
+    },
     # Section 4: LocalMatch Search Radius Sensitivity
     "sens_r1": {
         "model_kw": {"use_aligner": True, "match_radius": 1},
@@ -161,7 +171,8 @@ def compute_wall_abl_loss(out, batch, ep: int, warmup: int, lkw: dict):
         l_aff = _ch(al["flow_affine"])
         l_crs = _ch(al["flow_coarse"])
         l_fin = _ch(al["flow_ba"])
-        l_v32 = corr_volume_bilinear_ce(al["vol32_logits"], fl_gt, vg, R=4, step_px=16.0) if lkw.get("use_vol_ce", True) else l_fin.new_tensor(0.0)
+        use_v32 = lkw.get("use_vol_ce", True) and lkw.get("use_vol32", True)
+        l_v32 = corr_volume_bilinear_ce(al["vol32_logits"], fl_gt, vg, R=4, step_px=16.0) if use_v32 else l_fin.new_tensor(0.0)
         use_v64 = lkw.get("use_vol_ce", True) and lkw.get("use_vol64", True)
         l_v64 = corr_volume_bilinear_ce(al["vol64_logits"], fl_gt - al["flow_coarse"].detach().float(), vg, R=3, step_px=8.0) if use_v64 else l_fin.new_tensor(0.0)
         e_fin = torch.sqrt(((al["flow_ba"].float() - fl_gt) ** 2).sum(dim=1, keepdim=True) + 0.25)
@@ -252,7 +263,7 @@ def run_wall_ablation(variant: str, epochs: int = 28):
                 for c0 in range(0, bsz, mb):
                     c1 = min(bsz, c0 + mb)
                     sub = {k: (v[c0:c1] if torch.is_tensor(v) else v) for k, v in batch.items()}
-                    with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                         out = model(
                             sub["sem_a"], sub["sem_b"], sub["f_a"], sub["f_b"],
                             sub["wa"], sub["wb"], sub["oa"], sub["ob"],
@@ -261,7 +272,7 @@ def run_wall_ablation(variant: str, epochs: int = 28):
                         loss = compute_wall_abl_loss(out, sub, ep, warmup=4, lkw=spec["loss_kw"]) * ((c1 - c0) / float(bsz))
                     loss.backward()
             else:
-                with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     out = model(
                         batch["sem_a"], batch["sem_b"], batch["f_a"], batch["f_b"],
                         batch["wa"], batch["wb"], batch["oa"], batch["ob"],
@@ -326,8 +337,12 @@ def run_wall_tas_ablation():
     """Zero-retraining TAS-Decode breakdown directly on saved Full SGAC-Net (`bidir`) checkpoint!"""
     out_path = WALL_OUT / "ablations" / "tas_decode_breakdown.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    ckpt = WALL_OUT / "bidir" / "sgac_single_best.pt"
-    orig_rep = json.loads((WALL_OUT / "bidir" / "sgac_single_report.json").read_text("utf-8"))
+    ckpt = WALL_OUT / "sgac_single_best.pt"
+    rep_file = WALL_OUT / "sgac_single_report.json"
+    if not ckpt.exists() and (WALL_OUT / "bidir" / "sgac_single_best.pt").exists():
+        ckpt = WALL_OUT / "bidir" / "sgac_single_best.pt"
+        rep_file = WALL_OUT / "bidir" / "sgac_single_report.json"
+    orig_rep = json.loads(rep_file.read_text("utf-8"))
     cfg = orig_rep["locked_cfg"]
     tw, tp, tc = cfg["tau_win"], cfg["tau_pix"], cfg["tau_chunk"]
 
@@ -432,14 +447,14 @@ def run_wrcd_ablation(variant: str, epochs: int = 30):
             sta, stb = b["sa"].to(dev), b["sb"].to(dev)
             oa, ob = b["oa"].to(dev), b["ob"].to(dev)
             ra, rb = b["ra"].to(dev), b["rb"].to(dev)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = net(sa, sb, fa, fb, sta, stb, oa, ob, ra, rb)
             pr = torch.sigmoid(o["logit_any_512"].float())[:, 0]
             if use_tta:
                 def _hf(x): return torch.flip(x, [-1])
                 def _hfo(x):
                     y = torch.flip(x, [-1]).clone(); y[:, 1] = -y[:, 1]; return y
-                with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     o2 = net(_hf(sa), _hf(sb), _hf(fa), _hf(fb), _hf(sta), _hf(stb), _hfo(oa), _hfo(ob), _hf(ra), _hf(rb))
                 pr = 0.5 * (pr + torch.flip(torch.sigmoid(o2["logit_any_512"].float()), [-1])[:, 0])
             pr_np = pr.cpu().numpy()
@@ -464,7 +479,7 @@ def run_wrcd_ablation(variant: str, epochs: int = 30):
                 b = apply_online_synthetic_shift_to_a(b, max_shift_px=12.0, max_persp_px=8.0, prob=0.50)
                 b["sa"] = b["wa"]
             opt.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 o = model(b["sem_a"], b["sem_b"], b["f_a"], b["f_b"], b["sa"], b["sb"], b["oa"], b["ob"], b["ra"], b["rb"], detach_flow=(ep < 4))
             l_cd = 1.2 * wrcd_bce_dice(o["logit_any_512"], b["y_any"], b["uw"], 9.0) + 0.5 * wrcd_bce_dice(o["logit_any"], b["y_any"], b["uw"], 9.0) + 0.3 * F.cross_entropy(o["scene_logit"].float(), b["scene"], label_smoothing=0.05)
             if lkw.get("use_dir_loss", True) and not lkw.get("plain_loss", False):

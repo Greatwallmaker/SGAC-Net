@@ -5,7 +5,7 @@ This directory contains three representative, fully anonymized `512 x 512` RGB s
 | Sample Folder | Category | Direction | Native Shift (Med.) | Files Included |
 | :--- | :--- | :---: | :---: | :--- |
 | `S01_disappearance_shift/` | Wall disappearance (`dir=1`) | `1` | `6.75 m` | `T1.png`, `T2.png`, `valid_T1.png`, `valid_T2.png`, `centerline_T2.png`, `meta.json` |
-| `S02_restoration_shift/` | Masonry restoration (`dir=2`) | `2` | `6.82 m` | `T1.png`, `T2.png`, `valid_T1.png`, `valid_T2.png`, `centerline_T2.png`, `meta.json` |
+| `S02_restoration_shift/` | Wall-trace reappearance (`dir=2`; restoration or leaf-off exposure) | `2` | `6.82 m` | `T1.png`, `T2.png`, `valid_T1.png`, `valid_T2.png`, `centerline_T2.png`, `meta.json` |
 | `S03_cross_season_negative/` | Cross-season unchanged hard negative (`dir=0`) | `0` | `5.75 m` | `T1.png`, `T2.png`, `valid_T1.png`, `valid_T2.png`, `centerline_T2.png`, `meta.json` |
 
 Run `python tools/verify_sample.py` from the repository root to verify the installation, execute an end-to-end `SGAC-Net` + `TAS-Decode` smoke test, and render quick-look visual comparisons (including red--cyan misalignment anaglyphs) to `outputs/previews/`.

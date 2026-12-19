@@ -19,8 +19,8 @@ This document specifies the acquisition provenance, native misalignment statisti
 | **Geographic Region** | Ming Great Wall corridor across Beijing and northern Hebei Province, China (`>500 km` span; `116.0°E` material divide between western rammed-earth highlands and eastern brick-and-stone ridges) |
 | **Temporal Coverage** | Sub-meter RGB historical satellite imagery (`2005–2025`; `46.7%` strongly cross-seasonal with calendar-month separation $\Delta m \ge 3$ months modulo 12) |
 | **Spatial Resolution & Tiling** | Unresampled `512 × 512` RGB pairs preserving native anisotropic WGS84 ground sampling distance (median GSD `0.228 × 0.298 m`) without secondary resampling blur |
-| **Native Misalignment** | Multi-sensor orthorectification and steep mountain relief offsets: `3.99 m` median, `38.10 m` maximum, `36.3%` exceeding `5 m`, paired with analytical dense backward flow fields $\mathbf{V}_{B\to A}^\star$ |
-| **Directional Centerlines** | `141.73 km` of native-$T_2$ 1-pixel directional change centerlines (`87.72 km` disappearance `dir=1`, `54.01 km` restoration `dir=2`, `26` bidirectional pairs `dir=3`) |
+| **Native Misalignment** | Multi-sensor orthorectification and steep mountain relief offsets: `3.99 m` median, `38.10 m` maximum, `36.3%` exceeding `5 m`, paired with analytical dense backward displacement fields $\mathbf{V}_{B\to A}^\star$ |
+| **Directional Centerlines** | `141.73 km` of native-$T_2$ 1-pixel directional change centerlines (`87.72 km` disappearance `dir=1`, `54.01 km` reappearance from masonry restoration or seasonal leaf-off canopy exposure `dir=2`, `26` bidirectional pairs `dir=3`) |
 | **Single-Date Wall Masks** | Bitemporal wall masks and `5,630` single-date views (`980` held-out single-date test views) |
 
 ### 1.2 Zero-Leakage Geographic Partitioning (`3,798` Pairs across `283` Sites)
@@ -29,7 +29,7 @@ All `283` sites are partitioned strictly by geographic connected component with 
 
 | Split | Total Pairs | Positives | Negatives | Sites | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Train** | `2,397` | `967` | `1,430` | `173` | Multi-tier hard negatives + analytical flow |
+| **Train** | `2,397` | `967` | `1,430` | `173` | Multi-tier hard negatives + analytical displacement |
 | **Validation** | `742` | `232` | `510` | `52` | Model selection & TAS-Decode threshold locking |
 | **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` seasonal/snow/cloud hard negatives; `980` single-date test views |
 | **Total** | **`3,798`** | **`1,475`** | **`2,323`** | **`283`** | Includes `1,417` seasonal, snow, and cloud hard negative pairs |
@@ -58,10 +58,10 @@ WallUnalignedCD_KH23_v1.0/WallUnalignedCD/
 ├── valid_B/                           # 3,798 T2 binary valid FOV masks (*.png)
 ├── centerline_B/                      # 3,139 train+val native-T2 1-px change centerlines (*.png)
 ├── label_B_eval/                      # 3,139 train+val evaluation masks (0: bg, 1: change, 255: ignore)
-├── train_aux/                         # 3,139 train+val analytical 64x64 flow & wall masks (*.npz)
+├── train_aux/                         # 3,139 train+val analytical 64x64 displacement & wall masks (*.npz)
 └── sealed_test/                       # 659 geographically isolated held-out test ground truth
     ├── sealed_manifest.jsonl          # 659 test pair metadata
-    ├── aux/                           # 659 analytical 64x64 flow & wall masks (*.npz)
+    ├── aux/                           # 659 analytical 64x64 displacement & wall masks (*.npz)
     ├── centerlines/                   # 659 native-T2 1-px change centerlines (*.png)
     └── labels/                        # 659 evaluation masks (*.png)
 ```
@@ -75,7 +75,7 @@ WallUnalignedCD_KH23_v1.0/WallUnalignedCD/
 | Property | Specification |
 | :--- | :--- |
 | **Residual Cross-Era Offset** | `2.97 m` cross-corridor median residual after initial georeferencing; across `KH-Eval14`, per-corridor median offsets span `1.94–8.56 m` and 90th-percentile residuals reach `55.20 m` |
-| **Expert Annotations** | `98` verified 50-year optical visibility-loss events (`11.21 km` total) spanning five drivers: road cuts, natural collapses, persistent woody overgrowth, village encroachments, and farmland leveling |
+| **Expert Annotations** | `98` verified 50-year optical visibility-loss events (`11.21 km` total) spanning four physical drivers (road cuts, natural collapses, village encroachments, farmland leveling), persistent canopy occlusion, and two minor unclassified events (`KH-Eval14` covers all five named drivers) |
 | **Spatial Splits** | **`KH-Train9`**: `9` adaptation corridors (`52` events); **`KH-Eval14`**: `14` held-out test corridors (`46` events, `7.27 km`), minimum inter-split distance `1.81 km` |
 | **Evaluation Protocol** | `0.5×` scale (`~0.52 m/px`) via Hann-windowed `512 × 512` tiles (stride `256`, 4-way flip TTA) under `Direct` (RGB + replicated KH-9) and `Pan` (grayscale + histogram-matched KH-9) |
 
@@ -101,7 +101,7 @@ Built deterministically from the `1.14 m/px` Wuhan Road Change Detection (WRCD /
 - Models trained on `WRCD-Unaligned` are additionally evaluated **zero-shot** without retraining on native WRCD.
 
 ### 3.2 S2Looking (Off-Nadir Rural Buildings)
-Public side-looking rural building benchmark (`5,000` `1024 × 1024` pairs of `0.5–0.8 m/px` resolution: `3,500` train / `500` val / `1,000` test) without displacement ground truth and with pronounced off-nadir 3-D roof parallax. Under the official file convention, `Image1` / `label1` record the later epoch and newly built footprints (`67.5%` of changed pixels), whereas `Image2` / `label2` record the earlier epoch and demolished footprints (`32.5%`).
+Public side-looking rural building benchmark (`5,000` `1024 × 1024` pairs of `0.5–0.8 m/px` resolution: `3,500` train / `500` val / `1,000` test) without displacement ground truth and with pronounced off-nadir 3-D roof parallax. Under the official file convention, we assign `A = Image1` (later epoch, newly built footprints in `label1`, `67.5%` of changed pixels) and `B = Image2` (earlier epoch, demolished footprints in `label2`, `32.5%`).
 
 ---
 

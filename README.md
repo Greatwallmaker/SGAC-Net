@@ -17,7 +17,7 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 
 ## News
 
-- **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, flow-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
+- **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, displacement-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
 - **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)). *Note: Manual approval of dataset access requests will open only after the associated paper is formally published; requests submitted prior to publication will not be approved.*
 - **[Upcoming]** Pretrained SGAC-Net checkpoints and formal paper BibTeX will be linked here upon manuscript publication.
 
@@ -25,19 +25,19 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 
 ## Method Overview
 
-Monitoring wall disappearance and restoration along narrow `2–5 m` Ming Great Wall ramparts directly from unaligned multitemporal satellite imagery faces three coupled challenges: (i) multi-meter orthorectification and steep mountain relief offsets (`3.99 m` median, `38.10 m` maximum) that cause narrow walls to lose spatial overlap and trigger parallel double-edge false alarms; (ii) strong seasonal radiometric reversals (`46.7%` cross-season pairs) and 50-year archival film distortion where offline dense matchers revert to identity; and (iii) **directional observability bias**, where newly restored masonry stands out in forward comparison whereas collapsed or eroded walls turning into bare soil or grass match adjacent earlier background and go undetected.
+Monitoring wall-trace disappearance and reappearance along narrow `2–5 m` Ming Great Wall ramparts directly from unaligned multitemporal satellite imagery faces three coupled challenges: (i) multi-meter orthorectification and steep mountain relief offsets (`3.99 m` median, `38.10 m` maximum) that cause narrow walls to lose spatial overlap and trigger parallel double-edge false alarms; (ii) strong seasonal radiometric variations (`46.7%` cross-season pairs) and 50-year archival film distortion where offline dense matchers revert to identity; and (iii) **directional observability bias**, where newly visible masonry stands out in forward comparison whereas collapsed or eroded walls turning into bare soil or grass match adjacent earlier background and go undetected.
 
 ![SGAC-Net Quantitative and Qualitative Overview](assets/fig1_overview.png)
 
 **SGAC-Net** operates directly on the unresampled native $T_2$ target grid through four sequential modules:
 
-1. **Siamese Dual-Stream Encoder (`DINOv3WallEncoder`)**: Combines frozen satellite-pretrained **DINOv3 ViT-L/16 (SAT-493M)** semantics (also validated with ImageNet-1K ResNet-50) and a high-resolution RGB edge stem to predict explicit linear-structure priors $\mathbf{P}_t$ and $180^\circ$-unambiguous double-angle tangent fields $\mathbf{O}_t = (\cos 2\theta_t, \sin 2\theta_t)$.
-2. **Structure-Guided Alignment (`DS-Align`)**: Decomposes the backward displacement field $\tilde{\mathbf{V}}_{B\to A}$ under a learnable identity-anchored scalar flow gate $\sigma(g_{\mathrm{flow}})$ into three stages:
+1. **Siamese Dual-Stream Encoder (`DINOv3WallEncoder`)**: Combines satellite-pretrained **DINOv3 ViT-L/16 (SAT-493M)** semantics (top-6 blocks fine-tuned in Stage 1, top-4 blocks fine-tuned on S2Looking/KH-Train9, lower blocks frozen; also validated with ImageNet-1K ResNet-50) and a high-resolution RGB edge stem to predict explicit linear-structure priors $\mathbf{P}_t$ and $180^\circ$-unambiguous double-angle tangent fields $\mathbf{O}_t = (\cos 2\theta_t, \sin 2\theta_t)$.
+2. **Structure-Guided Alignment (`DS-Align`)**: Decomposes the backward displacement field $\tilde{\mathbf{V}}_{B\to A}$ under a learnable identity-anchored scalar displacement gate $\sigma(g_{\mathrm{flow}})$ into three stages:
    - *Stage A*: Cycle-consistent two-step Cauchy iteratively reweighted least squares (**Cauchy-IRLS**) global affine alignment;
    - *Stage B*: 8-DOF perspective homography and smooth low-frequency relief residual;
    - *Stage C*: Dual-cue fine local correlation combining RGB-edge and structure-tangent cues.
 3. **Bidirectional Open-Set Matching (`DA-Match`)**: Executes one shared $5\times 5$ open-set local matching operator with a **learnable null logit** ($z_{\mathrm{null}}$) across swapped forward ($B\to A_w$) and reverse ($A_w\to B$) query-reference roles, paired with $11\times 11$ local-mean-subtracted flank radiometric contrast (luminance/ExG) and 4-class scene-state **FiLM** modulation.
-4. **Directional Decoding (`TAS-Decode` / 2-D Skip Head)**: Decoupled disappearance ($\hat{Y}_{\mathrm{early}}$) and emergence ($\hat{Y}_{\mathrm{late}}$) heads fuse into unified change ($\hat{Y}_{\mathrm{any}}$) and endpoint ($\hat{Y}_{\mathrm{ep}}$) posteriors, paired with 1-D **Topology-Aware Skeleton Decoding (`TAS-Decode`)** on linear corridors (`9.33 M` trainable parameters) or a lightweight 2-D skip refinement head on dense-mask benchmarks (`9.55 M` trainable parameters).
+4. **Directional Decoding (`TAS-Decode` / 2-D Skip Head)**: Decoupled disappearance ($\hat{Y}_{\mathrm{early}}$) and reappearance ($\hat{Y}_{\mathrm{late}}$) heads fuse into unified change ($\hat{Y}_{\mathrm{any}}$) and endpoint ($\hat{Y}_{\mathrm{ep}}$) posteriors, paired with 1-D **Topology-Aware Skeleton Decoding (`TAS-Decode`)** on linear corridors (`9.33 M` trainable parameters) or a lightweight 2-D skip refinement head on dense-mask benchmarks (`9.55 M` trainable parameters).
 
 ---
 
@@ -51,13 +51,15 @@ Monitoring wall disappearance and restoration along narrow `2–5 m` Ming Great 
 | ChangeRD | 29.47 | APT | 72.88 | 55.41 | 62.95 | 40.27 | 42.53 | 400 | **2.35** |
 | SAM-CD (ViT-B) | 7.07 | Raw | 62.16 | 64.24 | 63.18 | 41.78 | 42.27 | 940 | 8.88 |
 | ChangeMamba | 26.11 | Raw | 65.24 | 69.24 | 67.18 | 46.63 | 48.03 | **795** | 12.53 |
-| SGAC-Seg (Extract-Compare, DS-Align) | 82.10 | DS-Align | 70.65 | 66.74 | 68.64 | 47.11 | 50.30 | 563 | 19.06 |
+| SGAC-Seg (Extract-Compare, DS-Align)† | 82.10 | DS-Align | 70.65 | 66.74 | 68.64 | 47.11 | 50.30 | 563 | 19.06 |
 | DINOv3-SiamUNet | 3.07 | Raw | 71.15 | 74.72 | 72.89 | 54.47 | 53.42 | 498 | 6.53 |
 | DINOv3-FDAF | 2.73 | FDAF | 71.99 | 76.47 | 74.16 | 56.48 | 53.27 | 380 | 4.18 |
 | RoMa v2 + DINOv3-SiamUNet | 3.07 | RoMa v2 | 72.23 | 78.52 | 75.24 | 58.01 | **57.07** | 463 | 8.09 |
 | **SGAC-Net** | **9.33** | **DS-Align** | **76.02** | **81.19** | **78.52** | **60.12** | 56.85 | 783 | 4.96 |
 
-- **Self-Supervised Alignment (No Flow GT):** Trained without analytical flow labels via Eq. (7), SGAC-Net attains **75.46%** $\mathrm{CL\_F1}@5\mathrm{m}$, `N_cc = 840`, and `6.01%` UT-FAR (`+2.57` pp over raw DINOv3-SiamUNet, `p = 0.0030`).
+*Note: Foundation-model rows exclude the frozen backbone (`305.2 M` DINOv3 ViT-L/16 or `94.38 M` SAM ViT-B); `SGAC-Seg`† includes its six fine-tuned DINOv3 ViT blocks, and two-stage registration rows report detector parameters only.*
+
+- **Self-Supervised Alignment (No Displacement GT):** Trained without analytical displacement labels via Eq. (10), SGAC-Net attains **75.46%** $\mathrm{CL\_F1}@5\mathrm{m}$, `N_cc = 840`, and `6.01%` UT-FAR (`+2.57` pp over raw DINOv3-SiamUNet, `p = 0.0030`).
 - **Upstream Registration (`WallUnalignedCD-Reg`):** Single-pass DS-Align achieves **0.0% identity fallback**, `4.21 m` $\mathrm{AL}_{\mathrm{p90}}$, and **93.9%** $\le 5\text{ m}$ coverage at **31.5 ms/pair** standalone FP32 latency (`20.3 ms/pair` embedded BF16).
 - **Backbone Generality (ResNet-50):** Substituting ImageNet-1K ResNet-50 for DINOv3 yields a 3-seed mean of **69.33 ± 0.73%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+3.95` pp default-seed gain over raw ResNet-50-SiamUNet, `p = 0.0008`), surpassing all non-DINOv3 external baselines.
 
@@ -67,7 +69,7 @@ Monitoring wall disappearance and restoration along narrow `2–5 m` Ming Great 
 | :--- | :--- | :--- | :---: | :---: |
 | **WRCD-Unaligned** ($\pm 25\text{ px}$ perspective) | Target-domain supervised | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `58.76 / 41.60 / 51.69 / 6.66` (SEIFNet)<br>`66.17 / 49.45 / 53.24 / 5.59` (DINOv3-SiamUNet) | **67.01 / 50.39 / 54.54 / 5.83** (`AL_med`: `13.25 -> 5.23 px`) |
 | **Native WRCD** ($\approx 4.05\text{ px}$ residual) | Zero-shot transfer | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `51.91 / 35.05 / 45.71 / 4.99` (CGNet, sup.)<br>`67.06 / 50.45 / 54.14 / 6.78` (DINOv3-SiamUNet, sup.) | **68.46 / 52.04 / 56.36 / 3.21** |
-| **S2Looking** (Off-nadir buildings, zero flow GT) | Target-domain supervised | `P / R / F1 / IoU1` (%) | `68.95 / 63.55 / 66.14 / 49.41` (ChangerEx-R50)<br>`66.67 / 68.99 / 67.81 / 51.30` (DINOv3-SiamUNet) | **67.59 / 68.57 / 68.08 / 51.60** (`0.041 px` auto-gated flow) |
+| **S2Looking** (Off-nadir buildings, zero displacement GT) | Target-domain supervised | `P / R / F1 / IoU1` (%) | `68.95 / 63.55 / 66.14 / 49.41` (ChangerEx-R50)<br>`66.67 / 68.99 / 67.81 / 51.30` (DINOv3-SiamUNet, `3.17 M`) | **67.59 / 68.57 / 68.08 / 51.60** (`0.041 px` auto-gated displacement) |
 | **KH-Eval14** (50-year 1970s KH-9 -> modern) | Zero-shot | `Event Rec. / Relax-Rec / Relax-F2` (%) | `82.6 / 36.5 / 11.4` (DINOv3-SiamUNet) | **67.4 / 43.1 / 16.3** ($\hat{Y}_{\mathrm{early}}$, `2.602%` flagged) |
 | **KH-Eval14** (50-year 1970s KH-9 -> modern) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` (%) | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 / 58.7 / 17.6 / 28.1** (`1.453%` flagged @0.25) |
 
@@ -93,7 +95,7 @@ SGAC-Net/
 │   ├── models/
 │   │   ├── wall_backbone.py                  # Dual-stream DINOv3 ViT-L/16 + RGB edge structure-tangent encoder
 │   │   ├── sgac_net.py                       # 3-stage DS-Align + Bidirectional DA-Match + Directional Heads
-│   │   ├── tas_decode.py                     # Deterministic 1-D Topology-Aware Skeleton Decoding (TAS-Decode)
+│   │   ├── tas_decode.py                     # 1-D Topology-Aware Skeleton Decoding (TAS-Decode)
 │   │   └── sota_models.py                    # External baseline wrappers for benchmarking
 │   └── utils/
 │       └── eval_metrics.py                   # CL_Corr/Comp/F1/Q@2m,5m, N_cc, UT-FAR, pixel F1/IoU1, Relax-F1/F2
@@ -102,7 +104,7 @@ SGAC-Net/
 │   ├── benchmark_efficiency.py               # Single-GPU parameter, GFLOP, latency, and VRAM profiler
 │   ├── train_stage1_wall.py                  # Stage-1 single-date structure-tangent encoder adaptation
 │   ├── build_train_targets.py                # Precomputes 128x128 directional training target cache
-│   ├── train_wall.py                         # WallUnalignedCD flow-supervised training & test evaluation
+│   ├── train_wall.py                         # WallUnalignedCD displacement-supervised training & test evaluation
 │   ├── train_wall_noflow.py                  # WallUnalignedCD self-supervised alignment training
 │   ├── train_eval_kh23.py                    # KH23 50-year zero-shot & few-shot (KH-Train9 -> KH-Eval14) pipeline
 │   ├── build_wrcd_unaligned.py               # Deterministic WRCD-Unaligned (+/-25 px perspective) builder
@@ -164,16 +166,16 @@ export SGAC_OUT_S2LOOKING=./outputs/s2looking
 python tools/train_stage1_wall.py
 python tools/build_train_targets.py
 
-# (b) WallUnalignedCD: flow-supervised SGAC-Net (9.33 M) & self-supervised alignment control
+# (b) WallUnalignedCD: displacement-supervised SGAC-Net (9.33 M) & self-supervised alignment control
 python tools/train_wall.py
 python tools/train_wall_noflow.py
 
 # (c) KH23 50-year cross-era zero-shot transfer & few-shot adaptation (KH-Train9 -> KH-Eval14)
-python tools/train_eval_kh23.py --help
+python tools/train_eval_kh23.py --stage all
 
 # (d) WRCD-Unaligned (+/-25 px perspective) & zero-shot native WRCD
 python tools/build_wrcd_unaligned.py
-python tools/train_wrcd.py
+python tools/train_wrcd.py --stage all --unaligned 1
 
 # (e) S2Looking (off-nadir buildings, zero displacement ground truth)
 python tools/train_s2looking.py
@@ -187,8 +189,12 @@ python tools/run_ablations.py --help
 
 ```bash
 # Streaming Hann-windowed GeoTIFF corridor inference + WGS84 GeoJSON export
-export SGAC_TIF_ROOT=./data/corridors_raw_tif
-python tools/infer_corridor.py --help
+python tools/infer_corridor.py \
+  --tif_a /path/to/T1.tif \
+  --tif_b /path/to/T2.tif \
+  --stage1_ckpt ./outputs/stage1_wall/best_wall_backbone.pt \
+  --sgac_ckpt ./outputs/wall/sgac_single_best.pt \
+  --out_dir ./outputs/corridor_pred
 
 # Single-GPU parameter, FP32 GFLOPs, BF16 latency, and peak VRAM profiling
 python tools/benchmark_efficiency.py --out-res 128
@@ -201,7 +207,7 @@ python tools/benchmark_efficiency.py --out-res 512
 
 | Benchmark | Target | Spatial Resolution | Scale & Splits | Native Misalignment | Directional Labels |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| **WallUnalignedCD** (incl. **WallUnalignedCD-Reg**) | 1-D Ming Great Wall | `0.228 × 0.298 m` median | `3,798` pairs (`2,397` train / `742` val / `659` test; `440`-pair `WallUnalignedCD-Reg`; `5,630` single-date views) | `3.99 m` med., `38.10 m` max + analytical flow | `dir=0, 1, 2, 3` |
+| **WallUnalignedCD** (incl. **WallUnalignedCD-Reg**) | 1-D Ming Great Wall | `0.228 × 0.298 m` median | `3,798` pairs (`2,397` train / `742` val / `659` test; `440`-pair `WallUnalignedCD-Reg`; `5,630` single-date views) | `3.99 m` med., `38.10 m` max + analytical displacement | `dir=0, 1, 2, 3` |
 | **KH23** (**KH-Train9** / **KH-Eval14**) | 1-D Ming Great Wall | `0.26 m/px` grid (KH-9 `0.8–1.1 m`) | `23` corridors (`1.80` Gpx; `9` `KH-Train9` / `14` `KH-Eval14`; `98` 50-year disappearance events) | `2.97 m` med., `KH-Eval14 p90 <= 55.20 m` | Disappearance (`dir=1`) |
 
 ### Hugging Face Gated Access & Cultural Heritage Compliance
@@ -216,7 +222,7 @@ To protect sensitive cultural heritage locations while supporting reproducible r
 - **Dataset Specification:** [docs/DATASET_CARD.md](docs/DATASET_CARD.md)
 - **Bilingual Data Use Agreement & Access Guide (中英双语使用协议及申请指南):** [docs/DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)
 
-After approval, download the archives via `hf download TanWeiJie123/WallUnalignedCD-KH23 --repo-type dataset --local-dir ./WallUnalignedCD_KH23_v1.0_archives`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into one directory, and run `python verify_dataset.py` to verify all files, splits, and checksums.
+After approval, download the archives via `hf download TanWeiJie123/WallUnalignedCD-KH23 --repo-type dataset --local-dir ./WallUnalignedCD_KH23_v1.0_archives`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into `./data` via `for z in *.zip; do unzip -q "$z" -d ../data; done` (each `.zip` already contains the `WallUnalignedCD_KH23_v1.0/` root directory), and run `python ../data/WallUnalignedCD_KH23_v1.0/verify_dataset.py` to verify all files, splits, and checksums.
 
 ---
 

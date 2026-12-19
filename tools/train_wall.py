@@ -357,7 +357,7 @@ def evaluate_align_and_preds(model, loader, rows, is_val: bool = True, use_tta: 
         ra = batch["ra"].to(dev)
         rb = batch["rb"].to(dev)
 
-        with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             out = model(sem_a, sem_b, f_a, f_b, wa, wb, oa, ob, ra, rb)
 
         pa = torch.sigmoid(out["logit_any"].float())[:, 0].cpu().numpy()
@@ -374,7 +374,7 @@ def evaluate_align_and_preds(model, loader, rows, is_val: bool = True, use_tta: 
                 y = torch.flip(x, dims=[-1]).clone()
                 y[:, 1] = -y[:, 1]
                 return y
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 out2 = model(_hf(sem_a), _hf(sem_b), _hf(f_a), _hf(f_b), _hf(wa), _hf(wb), _hfo(oa), _hfo(ob), _hf(ra), _hf(rb))
             pa = 0.5 * (pa + torch.flip(torch.sigmoid(out2["logit_any"].float()), dims=[-1])[:, 0].cpu().numpy())
             pe = 0.5 * (pe + torch.flip(torch.sigmoid(out2["logit_early"].float()), dims=[-1])[:, 0].cpu().numpy())
@@ -484,7 +484,7 @@ def train_one_model(train_rows, val_rows, targets, id2t, args, tag: str, out_dir
                 batch = apply_online_synthetic_shift_to_a(batch, max_shift_px=14.0, max_persp_px=6.0, prob=0.55)
 
             opt.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 out = model(
                     batch["sem_a"], batch["sem_b"], batch["f_a"], batch["f_b"],
                     batch["wa"], batch["wb"], batch["oa"], batch["ob"],
@@ -535,7 +535,7 @@ def train_one_model(train_rows, val_rows, targets, id2t, args, tag: str, out_dir
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["single", "cv5"], default="single")
+    ap.add_argument("--mode", choices=["single"], default="single")
     ap.add_argument("--epochs", type=int, default=28)
     ap.add_argument("--warmup_epochs", type=int, default=4)
     ap.add_argument("--batch_size", type=int, default=16)
@@ -559,7 +559,6 @@ def main():
     val_full_ids = _load_list(args.data_root / "list" / "full_val.txt")
     test_core_ids = _load_list(args.data_root / "list" / "core_test.txt")
     test_full_ids = _load_list(args.data_root / "list" / "full_test.txt")
-    folds = json.loads((args.data_root / "train_5folds.json").read_text("utf-8"))
 
     targets = build_128_targets(args.data_root, dev_rows, args.target_cache)
     id2t = {str(u): i for i, u in enumerate(targets["ids"])}

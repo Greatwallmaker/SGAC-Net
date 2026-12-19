@@ -43,51 +43,53 @@ from train_dinov3_control import DINOv3SiamUNet  # noqa: E402
 from sgac_net.models.sota_models import build_sota_model  # noqa: E402
 from sgac_net.models.tas_decode import decode_one_tile  # noqa: E402
 
-TIF_ROOT = Path(os.environ.get("SGAC_TIF_ROOT", "./data/corridors_raw_tif"))
-AF_DATES = Path(os.environ.get("SGAC_DATE_MANIFEST", "./data/date_manifest.json"))
-WALL_BASE = Path(os.environ.get("SGAC_WORKSPACE", "./workspace"))
 DINOV3_DIR = os.environ.get("SGAC_DINOV3_DIR", "./weights/dinov3-vitl16-pretrain-sat493m")
 HFDEPS_DIR = os.environ.get("SGAC_HFDEPS_DIR", "")
-OUT_ROOT = WALL_BASE / "outputs/applications"
-
-# Strictly unseen large multi-kilometer corridors (0% overlap with dataset_3799 train/val/sealed_test!)
-UNSEEN_CORRIDORS = [
-    {"tag": "01_Shanhaiguan_East", "name": "山海关关城东墙 (河北)", "en": "Shanhaiguan East Wall (Hebei)", "fid_prefix": "28585c5b26", "note": "Urban-heritage interface, 11yr"},
-    {"tag": "02_Chengziyu",        "name": "城子峪长城 (河北)",     "en": "Chengziyu Wall (Hebei)",        "fid_prefix": "5ec659f43a", "note": "15yr long-span valley-ridge corridor"},
-    {"tag": "03_Dongjiakou",       "name": "董家口长城 (河北)",     "en": "Dongjiakou Wall (Hebei)",       "fid_prefix": "b05af3d569", "note": "Famous heritage restoration corridor"},
-    {"tag": "04_Shuangyi",         "name": "双义长城 (河北)",       "en": "Shuangyi Wall (Hebei)",         "fid_prefix": "a369731254", "note": "2.58x1.85km, 11 historical epochs"},
-    {"tag": "05_Xiongerzhai8",     "name": "熊儿寨8段 (北京)",      "en": "Xiongerzhai Sec-8 (Beijing)",   "fid_prefix": "51292878e8", "note": "Beijing Pinggu, 14yr up to Oct 2025"},
-    {"tag": "06_Donglingshan_NQi", "name": "东灵山北齐长城 (北京)",  "en": "Donglingshan N.Qi Wall (Beijing)","fid_prefix": "b39d7e0489", "note": "Cross-dynasty Northern Qi alpine wall"},
-]
+DEFAULT_STAGE1_CKPT = Path(os.environ.get("SGAC_STAGE1_DIR", "./outputs/stage1_wall")) / "best_wall_backbone.pt"
+DEFAULT_SGAC_CKPT = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall")) / "sgac_single_best.pt"
+DEFAULT_TAS_CFG = {"tau_win": 0.35, "tau_pix": 0.55, "tau_chunk": 0.50}
 
 
-def load_models(device: str = "cuda", load_baselines: bool = True):
-    enc = DINOv3WallEncoder(DINOV3_DIR, HFDEPS_DIR, unfreeze_last_n=0).to(device)
-    st_enc = torch.load(WALL_BASE / "stage1_wall/best_wall_backbone.pt", map_location="cpu", weights_only=False)
+def load_models(
+    stage1_ckpt: Path = DEFAULT_STAGE1_CKPT,
+    sgac_ckpt: Path = DEFAULT_SGAC_CKPT,
+    dinov3_dir: str = DINOV3_DIR,
+    hfdeps_dir: str = HFDEPS_DIR,
+    device: str = "cuda",
+    cgnet_ckpt: Path = None,
+    cgnet_thr: float = 0.35,
+    siamunet_ckpt: Path = None,
+    siamunet_thr: float = 0.50,
+):
+    enc = DINOv3WallEncoder(dinov3_dir, hfdeps_dir, unfreeze_last_n=0).to(device)
+    st_enc = torch.load(stage1_ckpt, map_location="cpu", weights_only=False)
     enc.load_state_dict(st_enc["model"] if "model" in st_enc else st_enc, strict=True)
     enc.eval()
 
     sgac = SGACNet(sem_dim=128, f_dim=64, out_res=128, use_aligner=True).to(device)
-    st_sg = torch.load(WALL_BASE / "outputs/wall/bidir/sgac_single_best.pt", map_location="cpu", weights_only=False)
-    sgac.load_state_dict(st_sg["model"], strict=True)
+    st_sg = torch.load(sgac_ckpt, map_location="cpu", weights_only=False)
+    sgac.load_state_dict(st_sg["model"] if "model" in st_sg else st_sg, strict=True)
     sgac.eval()
-    sg_rep = json.loads((WALL_BASE / "outputs/wall/bidir/sgac_single_report.json").read_text("utf-8"))
-    tas_cfg = sg_rep["locked_cfg"]
+
+    rep_path = sgac_ckpt.parent / "sgac_single_report.json"
+    if rep_path.exists():
+        tas_cfg = json.loads(rep_path.read_text("utf-8")).get("locked_cfg", DEFAULT_TAS_CFG)
+    else:
+        tas_cfg = dict(DEFAULT_TAS_CFG)
 
     baselines = {}
-    if load_baselines:
+    if cgnet_ckpt is not None and cgnet_ckpt.exists():
         cg = build_sota_model("cgnet").to(device)
-        cg.load_state_dict(torch.load(WALL_BASE / "outputs/wall/sota_baselines/cgnet/best.pt", map_location="cpu", weights_only=False))
+        st_cg = torch.load(cgnet_ckpt, map_location="cpu", weights_only=False)
+        cg.load_state_dict(st_cg["model"] if "model" in st_cg else st_cg)
         cg.eval()
-        cg_rep = json.loads((WALL_BASE / "outputs/wall/sota_baselines/cgnet/report.json").read_text("utf-8"))
-        baselines["cgnet"] = (cg, float(cg_rep["val_tuned"]["thr"]))
-
+        baselines["cgnet"] = (cg, float(cgnet_thr))
+    if siamunet_ckpt is not None and siamunet_ckpt.exists():
         su = DINOv3SiamUNet(sem_dim=128, f_dim=64).to(device)
-        st_su = torch.load(WALL_BASE / "outputs/wall/dinov3_siamunet_raw_best.pt", map_location="cpu", weights_only=False)
+        st_su = torch.load(siamunet_ckpt, map_location="cpu", weights_only=False)
         su.load_state_dict(st_su["model"] if "model" in st_su else st_su, strict=True)
         su.eval()
-        su_rep = json.loads((WALL_BASE / "outputs/wall/dinov3_siamunet_raw_report.json").read_text("utf-8"))
-        baselines["siamunet"] = (su, float(su_rep.get("best_thr", su_rep.get("locked_thr", 0.50))))
+        baselines["siamunet"] = (su, float(siamunet_thr))
 
     return enc, sgac, tas_cfg, baselines
 
@@ -289,7 +291,7 @@ def infer_pair_large_scene(
             xa = torch.from_numpy(np.stack([b[2] for b in buf])).permute(0, 3, 1, 2).float().to(device) / 255.0
             xb = torch.from_numpy(np.stack([b[3] for b in buf])).permute(0, 3, 1, 2).float().to(device) / 255.0
 
-            with torch.cuda.amp.autocast(dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 eo = enc(torch.cat([xa, xb], dim=0))
                 sem_a, sem_b = eo["sem"][:B], eo["sem"][B:]
                 f_a, f_b = eo["f"][:B], eo["f"][B:]
@@ -608,20 +610,23 @@ def save_corridor_visuals(out_dir: Path, meta: dict, stats: dict, maps: dict, ti
         return
     with rasterio.open(tif_a) as sa, rasterio.open(tif_b) as sb:
         n_r = len(pevs)
-        fig, axes = plt.subplots(n_r, 5, figsize=(18, 3.6 * n_r), dpi=160)
+        has_cg = any(ev.get("cg") is not None for ev in pevs)
+        n_c = 5 if has_cg else 4
+        fig, axes = plt.subplots(n_r, n_c, figsize=(3.6 * n_c, 3.6 * n_r), dpi=160)
         if n_r == 1:
             axes = axes[None, :]
         col_titles = [
             f"Raw T1 ({meta['date_a']})",
             f"Raw T2 ({meta['date_b']})",
             "DS-Align Warped T1 -> T2",
-            "SGAC-Net (Ours: Red=Dis, Blue=Res)",
-            "CGNet (JSTARS'23 Unaligned Baseline)",
+            "SGAC-Net (Red=Disapp., Blue=Reapp.)",
         ]
+        if has_cg:
+            col_titles.append("CGNet (Unaligned Baseline)")
         for r_i, ev in enumerate(pevs):
             im_a = _read_rgb_window(sa, ev["x0"], ev["y0"], 512)
             im_b = _read_rgb_window(sb, ev["x0"], ev["y0"], 512)
-            # Warp im_a using DS-Align flow_ba!
+            # Warp im_a using DS-Align flow_ba
             ta = torch.from_numpy(im_a).permute(2, 0, 1).float()[None] / 255.0
             fl_t = torch.from_numpy(ev["flow_ba"])[None]
             aw = (warp_b_from_a(ta, fl_t)[0].permute(1, 2, 0).numpy() * 255.0).clip(0, 255).astype(np.uint8)
@@ -638,110 +643,85 @@ def save_corridor_visuals(out_dir: Path, meta: dict, stats: dict, maps: dict, ti
             ov_sg[cm & (pl512 > pe512)] = 0.25 * ov_sg[cm & (pl512 > pe512)] + 0.75 * np.array([30, 175, 255])
             ov_sg = np.clip(ov_sg, 0, 255).astype(np.uint8)
 
-            # CGNet overlay on T2
-            ov_cg = im_b.astype(np.float32).copy()
-            if ev["cg"] is not None:
-                cg512 = cv2.resize(ev["cg"], (512, 512), interpolation=cv2.INTER_LINEAR) >= cg_thr
-                ov_cg[cg512] = 0.30 * ov_cg[cg512] + 0.70 * np.array([255, 165, 0])
-            ov_cg = np.clip(ov_cg, 0, 255).astype(np.uint8)
+            imgs = [im_a, im_b, aw, ov_sg]
+            if has_cg:
+                ov_cg = im_b.astype(np.float32).copy()
+                if ev["cg"] is not None:
+                    cg512 = cv2.resize(ev["cg"], (512, 512), interpolation=cv2.INTER_LINEAR) >= cg_thr
+                    ov_cg[cg512] = 0.30 * ov_cg[cg512] + 0.70 * np.array([255, 165, 0])
+                imgs.append(np.clip(ov_cg, 0, 255).astype(np.uint8))
 
-            imgs = [im_a, im_b, aw, ov_sg, ov_cg]
             for c_i, im in enumerate(imgs):
                 axes[r_i, c_i].imshow(im)
                 axes[r_i, c_i].axis("off")
                 if r_i == 0:
                     axes[r_i, c_i].set_title(col_titles[c_i], fontsize=10.5, fontweight="bold")
             axes[r_i, 0].set_ylabel(f"#{r_i+1}\n{ev['len_m']:.0f}m\nsh={ev['shift_m']:.1f}m", fontsize=10, fontweight="bold")
-        plt.suptitle(f"{meta['en']} — Top Detected Change Visual Verification ({meta['date_a']} -> {meta['date_b']})", fontsize=12, fontweight="bold")
+        plt.suptitle(f"{meta['en']}: Top Detected Change Visual Verification ({meta['date_a']} -> {meta['date_b']})", fontsize=12, fontweight="bold")
         plt.tight_layout()
         plt.savefig(out_dir / "top_changes_verification.jpg", dpi=160, bbox_inches="tight")
         plt.close(fig)
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--multi_epoch", action="store_true")
+    ap = argparse.ArgumentParser(description="SGAC-Net sliding-window GeoTIFF corridor inference.")
+    ap.add_argument("--tif_a", type=Path, required=True, help="Path to earlier-epoch GeoTIFF (T1).")
+    ap.add_argument("--tif_b", type=Path, required=True, help="Path to later-epoch target GeoTIFF (T2).")
+    ap.add_argument("--out_dir", type=Path, required=True, help="Output directory for GeoJSON, stats, and figures.")
+    ap.add_argument("--stage1_ckpt", type=Path, default=DEFAULT_STAGE1_CKPT, help="Stage-1 encoder checkpoint.")
+    ap.add_argument("--sgac_ckpt", type=Path, default=DEFAULT_SGAC_CKPT, help="Stage-2 SGAC-Net checkpoint.")
+    ap.add_argument("--dinov3_dir", type=str, default=DINOV3_DIR, help="Local DINOv3 directory or HF model ID.")
+    ap.add_argument("--hfdeps_dir", type=str, default=HFDEPS_DIR, help="Optional extra Python site-packages path.")
+    ap.add_argument("--cgnet_ckpt", type=Path, default=None, help="Optional CGNet baseline checkpoint.")
+    ap.add_argument("--cgnet_thr", type=float, default=0.35, help="Optional CGNet binarization threshold.")
+    ap.add_argument("--siamunet_ckpt", type=Path, default=None, help="Optional DINOv3-SiamUNet checkpoint.")
+    ap.add_argument("--siamunet_thr", type=float, default=0.50, help="Optional DINOv3-SiamUNet threshold.")
+    ap.add_argument("--name", type=str, default="Corridor", help="Display name for figures and summary.")
+    ap.add_argument("--date_a", type=str, default="T1", help="Optional label for earlier acquisition date.")
+    ap.add_argument("--date_b", type=str, default="T2", help="Optional label for later acquisition date.")
+    ap.add_argument("--stride", type=int, default=384, help="Sliding-window stride in pixels.")
+    ap.add_argument("--bs", type=int, default=6, help="Inference batch size.")
+    ap.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
 
-    OUT_ROOT.mkdir(parents=True, exist_ok=True)
-    dj = json.loads(AF_DATES.read_text("utf-8"))
-    by_fid = {}
-    for r in dj["rows"]:
-        fid = r["reference_id"]
-        if (TIF_ROOT / r["source_id"] / "image.tif").exists() and str(r.get("date", "")).startswith("20"):
-            by_fid.setdefault(fid, []).append(r)
+    if rasterio is None:
+        raise ImportError("rasterio is required for GeoTIFF corridor inference. Install with: pip install rasterio")
 
-    enc, sgac, tas_cfg, baselines = load_models("cuda", load_baselines=True)
-    cg_thr = baselines["cgnet"][1]
-
-    all_corridor_results = {}
-    print("=== APPLICATION 1: STRICTLY UNSEEN 6 LARGE-SCENE MULTI-KM CORRIDORS ===", flush=True)
-    for c in UNSEEN_CORRIDORS:
-        fid = next(k for k in by_fid if k.startswith(c["fid_prefix"]))
-        dated = sorted(by_fid[fid], key=lambda x: x["date"])
-        s0, s1 = dated[0], dated[-1]
-        tif_a = TIF_ROOT / s0["source_id"] / "image.tif"
-        tif_b = TIF_ROOT / s1["source_id"] / "image.tif"
-        out_dir = OUT_ROOT / "corridors" / c["tag"]
-        out_dir.mkdir(parents=True, exist_ok=True)
-
-        meta = {**c, "fid": fid, "n_dates": len(dated), "date_a": s0["date"], "date_b": s1["date"], "scene_a": s0["source_id"], "scene_b": s1["source_id"]}
-        stats, geojson, maps = infer_pair_large_scene(tif_a, tif_b, enc, sgac, tas_cfg, baselines, stride=384, bs=6)
-        (out_dir / "stats.json").write_text(json.dumps({**meta, **stats}, indent=2, ensure_ascii=False), encoding="utf-8")
-        (out_dir / "changes.geojson").write_text(json.dumps(geojson, indent=2, ensure_ascii=False), encoding="utf-8")
-        save_corridor_visuals(out_dir, meta, stats, maps, tif_a, tif_b, cg_thr=cg_thr)
-        all_corridor_results[c["tag"]] = {**meta, **stats}
-        print(
-            f"[{c['tag']:20s}] {s0['date']}->{s1['date']} | {stats['width_px']}x{stats['height_px']} ({stats['valid_area_km2']:.2f}km2, {stats['valid_tiles']} tiles, {stats['elapsed_sec']:.1f}s) | "
-            f"Wall={stats['total_wall_m']:.0f}m Intact={stats['intact_wall_pct']:.1f}% | "
-            f"SGAC chg={stats['sgac_change_total_m']:.0f}m ({stats['sgac_change_events']} ev, dis={stats['sgac_disappear_m']:.0f}m res={stats['sgac_restore_m']:.0f}m) | "
-            f"AL med={stats['ds_align_shift_med_m']:.2f}m p90={stats['ds_align_shift_p90_m']:.2f}m | "
-            f"CGNet={stats['cgnet_pred_total_m']:.0f}m SiamUNet={stats['siamunet_pred_total_m']:.0f}m",
-            flush=True,
-        )
-    (OUT_ROOT / "corridors_summary.json").write_text(json.dumps(all_corridor_results, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    if args.multi_epoch:
-        print("\n=== APPLICATION 2: MULTI-EPOCH LONGITUDINAL TIME-SERIES MONITORING ===", flush=True)
-        me_targets = [
-            ("Shanhaiguan_East_6epochs", "28585c5b26", [0, 1, 2, 3, 4, 5]),
-            ("Shuangyi_6epochs",         "a369731254", [0, 2, 3, 5, 8, 10]),
-            ("Xiongerzhai8_6epochs",     "51292878e8", [0, 2, 4, 6, 8, 10]),
-        ]
-        me_all = {}
-        for tag, fpfx, idxs in me_targets:
-            fid = next(k for k in by_fid if k.startswith(fpfx))
-            dated = sorted(by_fid[fid], key=lambda x: x["date"])
-            sel = [dated[min(i, len(dated) - 1)] for i in idxs]
-            # Deduplicate in order
-            uniq = []
-            for x in sel:
-                if not uniq or uniq[-1]["source_id"] != x["source_id"]:
-                    uniq.append(x)
-            steps = []
-            for k in range(len(uniq) - 1):
-                sa_r, sb_r = uniq[k], uniq[k + 1]
-                st, _, _ = infer_pair_large_scene(
-                    TIF_ROOT / sa_r["source_id"] / "image.tif",
-                    TIF_ROOT / sb_r["source_id"] / "image.tif",
-                    enc, sgac, tas_cfg, {}, stride=384, bs=6,
-                )
-                step_info = {
-                    "interval": f"{sa_r['date']} -> {sb_r['date']}",
-                    "date_a": sa_r["date"], "date_b": sb_r["date"],
-                    "sgac_change_total_m": st["sgac_change_total_m"],
-                    "sgac_disappear_m": st["sgac_disappear_m"],
-                    "sgac_restore_m": st["sgac_restore_m"],
-                    "sgac_change_events": st["sgac_change_events"],
-                    "intact_wall_pct": st["intact_wall_pct"],
-                    "ds_align_shift_med_m": st["ds_align_shift_med_m"],
-                    "ds_align_shift_p90_m": st["ds_align_shift_p90_m"],
-                }
-                steps.append(step_info)
-                print(f"  [{tag}] {step_info['interval']} | chg={step_info['sgac_change_total_m']:.0f}m (dis={step_info['sgac_disappear_m']:.0f}m, res={step_info['sgac_restore_m']:.0f}m, ev={step_info['sgac_change_events']}) | intact={step_info['intact_wall_pct']:.1f}% | sh={step_info['ds_align_shift_med_m']:.2f}m", flush=True)
-            me_all[tag] = {"site": uniq[0]["site"], "dates": [x["date"] for x in uniq], "steps": steps}
-        (OUT_ROOT / "multi_epoch_summary.json").write_text(json.dumps(me_all, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("=== LARGE-SCENE APPLICATION PIPELINE COMPLETE ===", flush=True)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    enc, sgac, tas_cfg, baselines = load_models(
+        stage1_ckpt=args.stage1_ckpt,
+        sgac_ckpt=args.sgac_ckpt,
+        dinov3_dir=args.dinov3_dir,
+        hfdeps_dir=args.hfdeps_dir,
+        device=args.device,
+        cgnet_ckpt=args.cgnet_ckpt,
+        cgnet_thr=args.cgnet_thr,
+        siamunet_ckpt=args.siamunet_ckpt,
+        siamunet_thr=args.siamunet_thr,
+    )
+    meta = {
+        "en": args.name,
+        "date_a": args.date_a,
+        "date_b": args.date_b,
+        "tif_a": str(args.tif_a),
+        "tif_b": str(args.tif_b),
+    }
+    stats, geojson, maps = infer_pair_large_scene(
+        args.tif_a, args.tif_b, enc, sgac, tas_cfg, baselines,
+        stride=args.stride, bs=args.bs, device=args.device,
+    )
+    (args.out_dir / "stats.json").write_text(json.dumps({**meta, **stats}, indent=2, ensure_ascii=False), encoding="utf-8")
+    (args.out_dir / "changes.geojson").write_text(json.dumps(geojson, indent=2, ensure_ascii=False), encoding="utf-8")
+    save_corridor_visuals(args.out_dir, meta, stats, maps, args.tif_a, args.tif_b, cg_thr=args.cgnet_thr)
+    print(
+        f"[{args.name}] {args.date_a}->{args.date_b} | {stats['width_px']}x{stats['height_px']} "
+        f"({stats['valid_area_km2']:.2f} km2, {stats['valid_tiles']} tiles, {stats['elapsed_sec']:.1f}s) | "
+        f"Wall={stats['total_wall_m']:.0f}m Intact={stats['intact_wall_pct']:.1f}% | "
+        f"SGAC chg={stats['sgac_change_total_m']:.0f}m ({stats['sgac_change_events']} segs, "
+        f"dis={stats['sgac_disappear_m']:.0f}m reapp={stats['sgac_restore_m']:.0f}m) | "
+        f"DS-Align med={stats['ds_align_shift_med_m']:.2f}m p90={stats['ds_align_shift_p90_m']:.2f}m",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
