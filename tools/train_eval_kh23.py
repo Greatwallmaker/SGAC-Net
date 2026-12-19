@@ -221,7 +221,7 @@ def _warp_img_and_mask(img: np.ndarray, mask: np.ndarray, dx: float, dy: float, 
     m_mat[0, 2] += dx
     m_mat[1, 2] += dy
     img_s = cv2.warpAffine(img, m_mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
-    m_s = cv2.warpAffine(mask, m_mat, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    m_s = cv2.warpAffine(mask, m_mat, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
     return img_s, m_s
 
 
@@ -251,6 +251,7 @@ class CrossSensorWallReplayDataset(Dataset):
         train_recs = [r for r in recs if r["split"] == "train"]
         self.pos_ids = [r["id"] for r in train_recs if r.get("is_changed", False)]
         self.neg_ids = [r["id"] for r in train_recs if not r.get("is_changed", False)]
+        self.dir_map = {r["id"]: int(r.get("direction", 0)) for r in train_recs}
         self.balanced_pos_ratio = balanced_pos_ratio
         self.epoch_samples = epoch_samples
         self.kh_prob = kh_prob
@@ -281,6 +282,29 @@ class CrossSensorWallReplayDataset(Dataset):
         b = np.asarray(Image.open(self.root / "B" / f"{uid}.png").convert("RGB"), dtype=np.uint8)
         y_raw = np.asarray(Image.open(self.root / "label_B_eval" / f"{uid}.png"), dtype=np.uint8)
         y = np.where(y_raw == 255, 255, (y_raw > 0).astype(np.uint8)).astype(np.uint8)
+        ye = np.zeros_like(y, dtype=np.uint8)
+        yl = np.zeros_like(y, dtype=np.uint8)
+        if (y == 1).any():
+            cl_path = self.root / "centerline_B" / f"{uid}.png"
+            if cl_path.is_file():
+                cl = np.asarray(Image.open(cl_path), dtype=np.uint8)
+                has_e = bool((cl == 1).any())
+                has_l = bool((cl == 2).any())
+                if has_e and not has_l:
+                    ye = (y == 1).astype(np.uint8)
+                elif has_l and not has_e:
+                    yl = (y == 1).astype(np.uint8)
+                elif has_e and has_l:
+                    de = cv2.distanceTransform((cl != 1).astype(np.uint8), cv2.DIST_L2, 3)
+                    dl = cv2.distanceTransform((cl != 2).astype(np.uint8), cv2.DIST_L2, 3)
+                    ye = ((y == 1) & (de <= dl)).astype(np.uint8)
+                    yl = ((y == 1) & (dl < de)).astype(np.uint8)
+            if not (ye == 1).any() and not (yl == 1).any():
+                d = self.dir_map.get(uid, 0)
+                if d == 1:
+                    ye = (y == 1).astype(np.uint8)
+                elif d == 2:
+                    yl = (y == 1).astype(np.uint8)
         with np.load(self.root / "train_aux" / f"{uid}.npz") as z:
             la = z["wall_A_nativeA"].astype(np.uint8)
             lb = z["wall_B_nativeB"].astype(np.uint8)
@@ -289,9 +313,13 @@ class CrossSensorWallReplayDataset(Dataset):
         k = int(rng.integers(4))
         flip = bool(rng.integers(2))
         if k:
-            a, b, y, la, lb = np.rot90(a, k), np.rot90(b, k), np.rot90(y, k), np.rot90(la, k), np.rot90(lb, k)
+            a, b = np.rot90(a, k), np.rot90(b, k)
+            y, ye, yl = np.rot90(y, k), np.rot90(ye, k), np.rot90(yl, k)
+            la, lb = np.rot90(la, k), np.rot90(lb, k)
         if flip:
-            a, b, y, la, lb = a[:, ::-1], b[:, ::-1], y[:, ::-1], la[:, ::-1], lb[:, ::-1]
+            a, b = a[:, ::-1], b[:, ::-1]
+            y, ye, yl = y[:, ::-1], ye[:, ::-1], yl[:, ::-1]
+            la, lb = la[:, ::-1], lb[:, ::-1]
 
         if rng.random() < 0.45:
             s = int(rng.integers(384, 504))
@@ -300,6 +328,8 @@ class CrossSensorWallReplayDataset(Dataset):
             a = cv2.resize(a[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_LINEAR)
             b = cv2.resize(b[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_LINEAR)
             y = cv2.resize(y[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_NEAREST)
+            ye = cv2.resize(ye[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_NEAREST)
+            yl = cv2.resize(yl[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_NEAREST)
             la = cv2.resize(la[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_NEAREST)
             lb = cv2.resize(lb[y0:y0 + s, x0:x0 + s], (512, 512), interpolation=cv2.INTER_NEAREST)
 
@@ -322,12 +352,15 @@ class CrossSensorWallReplayDataset(Dataset):
             sc = float(rng.uniform(0.985, 1.015)) if rng.random() < 0.4 else 1.0
             b, lb = _warp_img_and_mask(b, lb, dx, dy, angle_deg=ang, scale=sc)
         elif self.shift_px > 0 and (y == 1).any() and rng.random() < 0.30:
-            b, lb = _warp_img_and_mask(b, lb, float(rng.uniform(-1.5, 1.5)), float(rng.uniform(-1.5, 1.5)))
+            # Perturb A (earlier epoch) rather than B so B-grid change targets (y, ye, yl) remain pixel-aligned
+            a, la = _warp_img_and_mask(a, la, float(rng.uniform(-1.5, 1.5)), float(rng.uniform(-1.5, 1.5)))
 
         return {
             "a": torch.from_numpy(a.transpose(2, 0, 1).copy()).float().div_(255.0),
             "b": torch.from_numpy(b.transpose(2, 0, 1).copy()).float().div_(255.0),
             "label": torch.from_numpy((y == 1).astype(np.float32))[None],
+            "label_early": torch.from_numpy((ye == 1).astype(np.float32))[None],
+            "label_late": torch.from_numpy((yl == 1).astype(np.float32))[None],
             "valid": torch.from_numpy((y != 255).astype(np.float32))[None],
             "label_A": torch.from_numpy((la == 1).astype(np.float32))[None],
             "valid_A": torch.from_numpy((la != 255).astype(np.float32))[None],
@@ -571,6 +604,8 @@ class KH23HighRecallDataset(Dataset):
             "a": torch.from_numpy(a.transpose(2, 0, 1).copy()).float().div_(255.0),
             "b": torch.from_numpy(b.transpose(2, 0, 1).copy()).float().div_(255.0),
             "label": torch.from_numpy((y == 1).astype(np.float32))[None],
+            "label_early": torch.from_numpy((y == 1).astype(np.float32))[None],
+            "label_late": torch.zeros((1, y.shape[0], y.shape[1]), dtype=torch.float32),
             "valid": torch.from_numpy((y != 255).astype(np.float32))[None],
             "label_A": torch.from_numpy((la == 1).astype(np.float32))[None],
             "valid_A": torch.from_numpy((la != 255).astype(np.float32))[None],
@@ -990,9 +1025,8 @@ def train_kh23_model(arch: str, model: EndToEndKHModel, train_ds: KH23HighRecall
             la, va = batch["label_A"].to(dev, non_blocking=True), batch["valid_A"].to(dev, non_blocking=True)
             lb, vb = batch["label_B"].to(dev, non_blocking=True), batch["valid_B"].to(dev, non_blocking=True)
 
-            is_kh = (batch["idx"] == -1).to(dev).view(-1, 1, 1, 1).float()
-            y_early = torch.where(is_kh > 0.5, y, y * (la > 0.5).float() * (lb < 0.5).float())
-            y_late = torch.where(is_kh > 0.5, torch.zeros_like(y), y * (lb > 0.5).float() * (la < 0.5).float())
+            y_early = batch["label_early"].to(dev, non_blocking=True)
+            y_late = batch["label_late"].to(dev, non_blocking=True)
 
             has_e = (y_early * v).flatten(1).sum(dim=1) > 16.0
             has_l = (y_late * v).flatten(1).sum(dim=1) > 16.0
