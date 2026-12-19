@@ -6,6 +6,7 @@ This document specifies the acquisition provenance, native misalignment statisti
 - **Dataset Hosting (Hugging Face Gated Access, Manual Approval):** <https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23>
 - **Permanent Dataset DOI:** <https://doi.org/10.57967/hf/12484>
 - **Access Policy:** Controlled non-commercial academic and heritage conservation access (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)).
+- **Approval Schedule / 审批开放说明:** Manual approval of access requests will begin **only after the associated paper is formally published**; requests submitted prior to publication will **not be approved**. （本数据集将在论文正式发表后开启审批获取，论文发表前不予审批通过。）
 
 ---
 

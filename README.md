@@ -18,7 +18,7 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 ## News
 
 - **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, flow-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
-- **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)).
+- **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)). *Note: Manual approval of dataset access requests will open only after the associated paper is formally published; requests submitted prior to publication will not be approved.*
 - **[Upcoming]** Pretrained SGAC-Net checkpoints and formal paper BibTeX will be linked here upon manuscript publication.
 
 ---
@@ -205,6 +205,9 @@ python tools/benchmark_efficiency.py --out-res 512
 | **KH23** (**KH-Train9** / **KH-Eval14**) | 1-D Ming Great Wall | `0.26 m/px` grid (KH-9 `0.8–1.1 m`) | `23` corridors (`1.80` Gpx; `9` `KH-Train9` / `14` `KH-Eval14`; `98` 50-year disappearance events) | `2.97 m` med., `KH-Eval14 p90 <= 55.20 m` | Disappearance (`dir=1`) |
 
 ### Hugging Face Gated Access & Cultural Heritage Compliance
+
+> **Release & Approval Notice / 审批开放说明:** Access requests for the full **WallUnalignedCD & KH23 (v1.0)** archives will be reviewed and approved **only after the associated paper is formally published**. Requests submitted prior to formal publication will **not be approved**.  
+> 完整数据集的访问申请将在关联论文**正式发表后**统一开启审批获取，**论文发表前将不予审批通过**。
 
 To protect sensitive cultural heritage locations while supporting reproducible research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, packaged into modular split `.zip` archives with SHA-256 verification) are distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
 
