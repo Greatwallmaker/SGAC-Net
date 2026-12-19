@@ -31,7 +31,7 @@ All `283` sites are partitioned strictly by geographic connected component with 
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Train** | `2,397` | `967` | `1,430` | `173` | Multi-tier hard negatives + analytical displacement |
 | **Validation** | `742` | `232` | `510` | `52` | Model selection & TAS-Decode threshold locking |
-| **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` seasonal/snow/cloud hard negatives; `980` single-date test views |
+| **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` remaining unchanged pairs (primarily seasonal/snow/cloud hard negatives); `980` single-date test views |
 | **Total** | **`3,798`** | **`1,475`** | **`2,323`** | **`283`** | Includes `1,417` seasonal, snow, and cloud hard negative pairs |
 
 ### 1.3 Standard Directory Layout (Release v1.0)
@@ -70,7 +70,7 @@ WallUnalignedCD_KH23_v1.0/WallUnalignedCD/
 
 ## 2. KH23 (Cross-Era 50-Year Keyhole Historical Benchmark)
 
-**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film (`0.8–1.1 m` effective ground resolution) with modern `2010–2024` RGB satellite imagery across `23` Beijing–Hebei corridors (`0.26 m/px` unified analysis grid, `1.80` gigapixels total) without displacement ground truth.
+**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film (`0.8–1.1 m` effective ground resolution) with modern `2010–2024` RGB satellite imagery across `23` Beijing–Hebei corridors (`0.26 m/px` unified analysis grid, `1.85` gigapixels total) without displacement ground truth.
 
 | Property | Specification |
 | :--- | :--- |

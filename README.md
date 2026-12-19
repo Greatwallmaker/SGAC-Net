@@ -208,7 +208,7 @@ python tools/benchmark_efficiency.py --out-res 512
 | Benchmark | Target | Spatial Resolution | Scale & Splits | Native Misalignment | Directional Labels |
 | :--- | :--- | :---: | :--- | :--- | :---: |
 | **WallUnalignedCD** (incl. **WallUnalignedCD-Reg**) | 1-D Ming Great Wall | `0.228 × 0.298 m` median | `3,798` pairs (`2,397` train / `742` val / `659` test; `440`-pair `WallUnalignedCD-Reg`; `5,630` single-date views) | `3.99 m` med., `38.10 m` max + analytical displacement | `dir=0, 1, 2, 3` |
-| **KH23** (**KH-Train9** / **KH-Eval14**) | 1-D Ming Great Wall | `0.26 m/px` grid (KH-9 `0.8–1.1 m`) | `23` corridors (`1.80` Gpx; `9` `KH-Train9` / `14` `KH-Eval14`; `98` 50-year disappearance events) | `2.97 m` med., `KH-Eval14 p90 <= 55.20 m` | Disappearance (`dir=1`) |
+| **KH23** (**KH-Train9** / **KH-Eval14**) | 1-D Ming Great Wall | `0.26 m/px` grid (KH-9 `0.8–1.1 m`) | `23` corridors (`1.85` Gpx; `9` `KH-Train9` / `14` `KH-Eval14`; `98` 50-year disappearance events) | `2.97 m` med., `KH-Eval14 p90 <= 55.20 m` | Disappearance (`dir=1`) |
 
 ### Hugging Face Gated Access & Cultural Heritage Compliance
 

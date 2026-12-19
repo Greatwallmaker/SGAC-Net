@@ -526,7 +526,7 @@ def run_stage_sgac(args):
         print(
             f"[{tag}] ZERO-SHOT NATIVE WRCD (thr={best_thr:.2f}) | "
             f"pix F1={m_nat['pixel']['F1']:.2f}% IoU={m_nat['pixel']['IoU']:.2f}% | "
-            f"cl F1@5m={m_nat['centerline_5m']['F1']:.2f}% UT-FAR={m_nat['ut_far']:.2f}%",
+            f"cl F1@5m={m_nat['centerline_5m']['F1']:.2f}% UT-FAR={m_nat['neg_alarms']['rate_pct']:.2f}%",
             flush=True,
         )
     (out_dir / "report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")

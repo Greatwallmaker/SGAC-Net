@@ -46,7 +46,7 @@ from sgac_net.models.tas_decode import decode_one_tile  # noqa: E402
 DINOV3_DIR = os.environ.get("SGAC_DINOV3_DIR", "./weights/dinov3-vitl16-pretrain-sat493m")
 HFDEPS_DIR = os.environ.get("SGAC_HFDEPS_DIR", "")
 DEFAULT_STAGE1_CKPT = Path(os.environ.get("SGAC_STAGE1_DIR", "./outputs/stage1_wall")) / "best_wall_backbone.pt"
-DEFAULT_SGAC_CKPT = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall")) / "sgac_single_best.pt"
+DEFAULT_SGAC_CKPT = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/sgac_wall")) / "sgac_single_best.pt"
 DEFAULT_TAS_CFG = {"tau_win": 0.35, "tau_pix": 0.55, "tau_chunk": 0.50}
 
 
@@ -95,6 +95,8 @@ def load_models(
 
 
 def _compute_gsd_m(src):
+    if src.crs is not None and src.crs.is_projected:
+        return abs(float(src.transform.a)), abs(float(src.transform.e))
     lat = 0.5 * (src.bounds.bottom + src.bounds.top)
     dx = abs(src.transform.a) * 111320.0 * math.cos(math.radians(lat))
     dy = abs(src.transform.e) * 110540.0
