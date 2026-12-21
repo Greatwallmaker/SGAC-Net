@@ -25,7 +25,7 @@ This document specifies the acquisition provenance, native misalignment statisti
 
 ### 1.2 Zero-Leakage Geographic Partitioning (`3,798` Pairs across `283` Sites)
 
-All `283` sites are partitioned strictly by geographic connected component with verified zero cross-split overlap across six criteria (`comp`, `site`, `frame`, `scene`, `native_rgb`, and `wgs84_window_overlap` — see `WallUnalignedCD/metadata/audit_report.json`):
+All `283` sites are partitioned strictly by geographic connected component with verified zero cross-split overlap across six criteria (`comp`, `site`, `frame`, `scene`, `native_rgb`, and `spatial_window_overlap`; see `WallUnalignedCD/metadata/audit_report.json`). All exact coordinates, scene IDs, and site/province names have been stripped from the distributed manifests:
 
 | Split | Total Pairs | Positives | Negatives | Sites | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -70,7 +70,7 @@ WallUnalignedCD_KH23_v1.0/WallUnalignedCD/
 
 ## 2. KH23 (Cross-Era 50-Year Keyhole Historical Benchmark)
 
-**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film (`0.8–1.1 m` effective ground resolution) with modern `2010–2024` RGB satellite imagery across `23` Beijing–Hebei corridors (`0.26 m/px` unified analysis grid, `1.85` gigapixels total) without displacement ground truth.
+**KH23** pairs declassified 1970s **KH-9 Hexagon** panchromatic reconnaissance film (`0.8–1.1 m` effective ground resolution) with modern `2010–2024` RGB satellite imagery across `23` anonymized corridors (`KH23_S01`–`KH23_S32`; `0.26 m/px` unified pixel grid, `1.85` gigapixels total) without displacement ground truth or geographic coordinates.
 
 | Property | Specification |
 | :--- | :--- |
@@ -87,8 +87,8 @@ WallUnalignedCD_KH23_v1.0/KH23/
 │   ├── kh_train9.txt                  # 9 KH-Train9 adaptation corridor IDs
 │   ├── kh_eval14.txt                  # 14 KH-Eval14 held-out evaluation corridor IDs
 │   └── sha256_manifest.txt            # SHA-256 checksums for metadata and GT annotations
-├── imagery/<corridor_id>/             # kh_registered_manual.tif, modern_image.tif, wall GeoJSONs, geo_meta.json
-└── ground_truth/<corridor_id>/        # binary_change_0_1_255.png, semantic_change_mask.png, valid_overlap_mask.png, wall masks, GT GeoJSONs
+├── imagery/<corridor_id>/             # Non-georeferenced kh_registered_manual.tif, modern_image.tif, pixel_meta.json, pair_metadata.json
+└── ground_truth/<corridor_id>/        # binary_change_0_1_255.png, semantic_change_mask.png, valid_overlap_mask.png, wall masks, change_gt_{lines,polygons}_px.json
 ```
 
 ---
@@ -116,4 +116,4 @@ Public side-looking rural building benchmark (`5,000` `1024 × 1024` pairs of `0
 
 ## 5. Access Policy & Cultural Heritage Compliance
 
-To protect sensitive cultural heritage locations while enabling reproducible academic research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`) are hosted on **Hugging Face Hub under Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)). Three fully anonymized sample pairs (`sample_data/`) are bundled directly in the GitHub repository for immediate zero-download code verification.
+To protect sensitive cultural heritage locations while enabling reproducible academic research, all exact geographic coordinates, GeoTIFF CRS/GeoTransform headers, GeoJSON vectors, raw sensor scene/scan IDs, and site/province/village names have been completely stripped from the distributed **WallUnalignedCD** and **KH23** archives (`v1.0`, local pixel coordinates only with metric GSD `dx`, `dy`, `px_m`), which are additionally hosted on **Hugging Face Hub under Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)). Three fully anonymized sample pairs (`sample_data/`) are bundled directly in the GitHub repository for immediate zero-download code verification.

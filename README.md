@@ -215,7 +215,7 @@ python tools/benchmark_efficiency.py --out-res 512
 > **Release & Approval Notice / 审批开放说明:** Access requests for the full **WallUnalignedCD & KH23 (v1.0)** archives will be reviewed and approved **only after the associated paper is formally published**. Requests submitted prior to formal publication will **not be approved**.  
 > 完整数据集的访问申请将在关联论文**正式发表后**统一开启审批获取，**论文发表前将不予审批通过**。
 
-To protect sensitive cultural heritage locations while supporting reproducible research, the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, packaged into modular split `.zip` archives with SHA-256 verification) are distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
+To protect sensitive cultural heritage locations while supporting reproducible research, all exact geographic coordinates, GeoTIFF spatial headers (`CRS`/`GeoTransform`), GeoJSON vectors, raw sensor scene/scan IDs, and site/province/village names are completely stripped from both the bundled `sample_data/` and the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, local pixel coordinates only with metric GSD `dx`, `dy`, `px_m`), which are additionally distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
 
 - **Hugging Face Dataset Portal:** <https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23> *(submit the bilingual access request form on Hugging Face for manual review)*
 - **Permanent Dataset DOI:** [`https://doi.org/10.57967/hf/12484`](https://doi.org/10.57967/hf/12484)

@@ -382,13 +382,38 @@ def _resolve_gt_site_dir(gt_root: Path, site: str) -> Path:
     return p if p.is_dir() else (gt_root / "sites" / site)
 
 
-def _rasterize_instance_polygons(gj_path: Path, tf_list: list[float], h1: int, w1: int, scale: float):
-    gj = json.loads(gj_path.read_text("utf-8"))
+def _rasterize_instance_polygons(gdir: Path, h1: int, w1: int, scale: float, tf_list: list[float] | None = None):
+    """Load per-event change polygons in anonymized corridor pixel coordinates (with legacy GeoJSON fallback)."""
     nh = max(64, int(round(h1 * scale)))
     nw = max(64, int(round(w1 * scale)))
+    instances = []
+
+    px_path = gdir / "change_gt_polygons_px.json"
+    if px_path.is_file():
+        data = json.loads(px_path.read_text("utf-8"))
+        for ft in data.get("features", []):
+            if ft.get("polarity") == "ignore":
+                continue
+            pts = [[int(round(float(x) * scale)), int(round(float(y) * scale))] for x, y in ft.get("polygon_px", [])]
+            mask = np.zeros((nh, nw), dtype=np.uint8)
+            if len(pts) >= 3:
+                cv2.fillPoly(mask, [np.array(pts, dtype=np.int32)], 1)
+            instances.append({
+                "instance_uid": ft.get("instance_uid", ""),
+                "driver_id": ft.get("driver_id", ""),
+                "driver_en": ft.get("driver_en", ""),
+                "length_m": float(ft.get("length_m") or 0.0),
+                "area_m2": float(ft.get("area_m2") or 0.0),
+                "mask": mask > 0,
+            })
+        return instances
+
+    gj_path = gdir / "change_gt_polygons.geojson"
+    if not gj_path.is_file() or tf_list is None:
+        raise FileNotFoundError(f"Missing {px_path} (and no fallback GeoJSON/transform) in {gdir}")
+    gj = json.loads(gj_path.read_text("utf-8"))
     a, b, c, d, e, f = tf_list
     det = a * e - b * d
-    instances = []
     for ft in gj.get("features", []):
         props = ft.get("properties", {})
         if props.get("polarity") == "ignore":
@@ -397,8 +422,8 @@ def _rasterize_instance_polygons(gj_path: Path, tf_list: list[float], h1: int, w
         if geom.get("type") != "Polygon":
             continue
         pts = []
-        for lon, lat in geom["coordinates"][0]:
-            dx, dy = float(lon) - c, float(lat) - f
+        for x0, y0 in geom["coordinates"][0]:
+            dx, dy = float(x0) - c, float(y0) - f
             col = (e * dx - b * dy) / det
             row = (-d * dx + a * dy) / det
             pts.append([int(round(col * scale)), int(round(row * scale))])
@@ -904,7 +929,7 @@ def build_eval_gt_cache(gt_root: Path, eval_sites: list[str], manifest_by_site: 
         r10 = max(3, int(round(10.0 / px_m)))
         k10 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r10 + 1, 2 * r10 + 1))
 
-        instances = _rasterize_instance_polygons(gdir / "change_gt_polygons.geojson", meta["transform"], h1, w1, scale)
+        instances = _rasterize_instance_polygons(gdir, h1, w1, scale, tf_list=meta.get("transform"))
         for inst in instances:
             inst["mask_val"] = inst["mask"] & valid
             inst["mask_10m"] = (cv2.dilate(inst["mask_val"].astype(np.uint8), k10) > 0) & valid
