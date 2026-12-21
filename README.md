@@ -233,7 +233,7 @@ If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in you
 ```bibtex
 @misc{tan_wei_jie_2026,
 	author       = { Tan Wei Jie },
-	title        = { WallUnalignedCD-KH23 (Revision fff1070) },
+	title        = { WallUnalignedCD-KH23 (v1.0) },
 	year         = 2026,
 	url          = { https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23 },
 	doi          = { 10.57967/hf/12484 },
