@@ -9,6 +9,7 @@ Directly isolates our proposed modules' true gain OVER identical DINOv3 SAT-493M
 import os
 import argparse
 import json
+import random
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +34,7 @@ DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
 PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./outputs/stage1_wall/view_pack"))
 ALIGN_DIR = Path(os.environ.get("SGAC_ALIGN_DIR", "./outputs/stage2_align"))
 TARGET_CACHE = Path(os.environ.get("SGAC_TARGET_CACHE", "./outputs/targets_128_dev.npz"))
-OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/sgac_wall"))
+OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall"))
 
 
 def _load_jsonl(path: Path):
@@ -165,6 +166,10 @@ class ControlDataset(Dataset):
 
 
 def run_control(warp_mode: str, args):
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     use_romav2 = (warp_mode == "romav2")
     tag = f"dinov3_siamunet_{warp_mode}"
     dev_rows = _load_jsonl(args.data_root / "samples_dev.jsonl")
@@ -292,7 +297,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["raw", "romav2", "all"], default="raw",
                     help="Run unaligned raw control, offline RoMa v2 control, or both.")
-    ap.add_argument("--epochs", type=int, default=28)
+    ap.add_argument("--epochs", type=int, default=25)
+    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--data_root", type=Path, default=DATA_ROOT)
     ap.add_argument("--pack_dir", type=Path, default=PACK_DIR)
     ap.add_argument("--align_dir", type=Path, default=ALIGN_DIR)

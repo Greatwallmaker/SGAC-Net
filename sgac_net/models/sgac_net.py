@@ -580,6 +580,7 @@ class SGACNet(nn.Module):
         align_stage: str = "abc",
         use_cyc_irls: bool = True,
         use_struct_guide: bool = True,
+        ori_mode: str = "double_angle",
         use_local_match: bool = True,
         bidir_match: bool = True,
         use_null_state: bool = True,
@@ -593,9 +594,11 @@ class SGACNet(nn.Module):
     ):
         super().__init__()
         assert out_res in (128, 512)
+        assert ori_mode in ("double_angle", "wrapped_angle")
         self.out_res = out_res
         self.use_aligner = use_aligner
         self.use_struct_guide = use_struct_guide
+        self.ori_mode = ori_mode
         self.use_local_match = use_local_match
         self.bidir_match = bidir_match
         self.use_cross_attn = use_cross_attn
@@ -715,6 +718,14 @@ class SGACNet(nn.Module):
             struct_b = torch.zeros_like(struct_b)
             ori_a = torch.zeros_like(ori_a)
             ori_b = torch.zeros_like(ori_b)
+        elif self.ori_mode == "wrapped_angle":
+            def _to_wrapped(o):
+                two_th = torch.atan2(o[:, 1:2].float(), o[:, 0:1].float())
+                th_01 = torch.remainder(two_th, 2.0 * math.pi) / (2.0 * math.pi)
+                ch0 = (2.0 * th_01 - 1.0).to(o.dtype)
+                return torch.cat([ch0, torch.zeros_like(ch0)], dim=1)
+            ori_a = _to_wrapped(ori_a)
+            ori_b = _to_wrapped(ori_b)
 
         align_out = None
         if override_flow is not None:

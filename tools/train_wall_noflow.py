@@ -255,7 +255,7 @@ def main():
                 acc[k] += info[k]
             n_b += 1
 
-        if (ep + 1) in (1, 3, 5) or (ep + 1) % 3 == 0 or (ep + 1) >= args.epochs - 4:
+        if (ep + 1) in (1, 3, 5, 9, 12) or (ep + 1) >= 15:
             preds_val, al_st = evaluate_align_and_preds(ema_model, val_core_loader, val_core_rows, is_val=True, use_tta=False)
             skels = decode_pred_dict(preds_val, val_core_rows, tau_win=0.25, tau_pix=0.45, tau_chunk=0.58)
             m = evaluate_predictions(val_core_rows, skels, DATA_ROOT, is_sealed=False, with_taxonomy=False)
@@ -283,7 +283,10 @@ def main():
     preds_val, _ = evaluate_align_and_preds(ema_model, val_full_loader, val_full_rows, is_val=True, use_tta=True)
     preds_test, _ = evaluate_align_and_preds(ema_model, test_full_loader, test_rows, is_val=False, use_tta=True)
     _, al_val_core = evaluate_align_and_preds(ema_model, val_core_loader, val_core_rows, is_val=True, use_tta=False)
-    reg_test = eval_sealed_registration(ema_model, test_rows, PACK_DIR, DATA_ROOT)
+    test_reg_rows = [r for r in test_rows if r["id"] in set(test_core_ids)]
+    assert len(test_reg_rows) == 440, f"Expected 440 WallUnalignedCD-Reg pairs, got {len(test_reg_rows)}"
+    reg_test = eval_sealed_registration(ema_model, test_reg_rows, PACK_DIR, DATA_ROOT)
+    assert reg_test["changed_pos"]["n"] == 276 and reg_test["all_flow"]["n"] == 440, f"Unexpected Reg counts: {reg_test}"
 
     best_cfg = None
     best_score = -1.0

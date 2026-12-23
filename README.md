@@ -111,8 +111,12 @@ SGAC-Net/
 │   ├── train_wrcd.py                         # WRCD-Unaligned training & zero-shot native WRCD evaluation
 │   ├── train_s2looking.py                    # S2Looking self-supervised alignment training & evaluation
 │   ├── train_sgac_seg.py                     # Standalone single-date wall extractor (SGAC-Seg)
-│   ├── align_romav2.py                       # Offline 3-tier RoMa v2 displacement exporter for control baselines
+│   ├── eval_postclass_sgac_seg.py            # Extract-then-compare SGAC-Seg baseline (Raw/RoMa v2/DS-Align/Oracle)
+│   ├── align_romav2.py                       # Optional offline 3-tier RoMa v2 displacement exporter (requires romav2)
 │   ├── train_dinov3_control.py               # Same-backbone DINOv3-SiamUNet control baseline (raw & RoMa v2)
+│   ├── train_dinov3_fdaf_cldice.py           # Same-backbone DINOv3-FDAF & Soft-clDice strong baselines
+│   ├── train_dinov3_wrcd_ctrl.py             # Same-backbone DINOv3-SiamUNet control on WRCD-Unaligned & Native WRCD
+│   ├── eval_paired_bootstrap.py              # Exact B=10,000 paired bootstrap significance evaluator on sealed_test
 │   ├── run_ablations.py                      # Component and operator-form ablation runner
 │   └── infer_corridor.py                     # Streaming Hann-windowed GeoTIFF corridor inference + GeoJSON export
 └── sample_data/                              # 3 anonymized 512x512 WallUnalignedCD pairs for instant verification
@@ -181,12 +185,17 @@ python tools/train_wrcd.py --stage all --unaligned 1
 # (e) S2Looking (off-nadir buildings, zero displacement ground truth)
 python tools/train_s2looking.py
 
-# (f) Standalone single-date wall extractor (SGAC-Seg), RoMa v2 control & component ablations
+# (f) Standalone single-date wall extractor (SGAC-Seg), extract-then-compare, strong controls, ablations & paired bootstrap
 python tools/train_sgac_seg.py
-python tools/align_romav2.py --split all
-python tools/train_dinov3_control.py --mode all
+python tools/eval_postclass_sgac_seg.py --regimes raw dsalign oracle_gt
+python tools/train_dinov3_control.py --mode raw
+python tools/train_dinov3_fdaf_cldice.py --models fdaf
+python tools/train_dinov3_wrcd_ctrl.py --mode all
 python tools/run_ablations.py --help
+python tools/eval_paired_bootstrap.py --help
 ```
+
+> **Optional third-party baseline dependencies:** Running SGAC-Net itself requires only `requirements.txt` and DINOv3 weights. Optional external comparison utilities require separate third-party packages: `tools/align_romav2.py` (and `--mode romav2` / `--models cldice_romav2` controls) requires installing [RoMa v2](https://github.com/Parskatt/RoMa), and `sgac_net/models/sota_models.py` wraps external baseline repositories placed under `$SGAC_EXT_BASELINES` (default `./third_party/baselines`).
 
 ### 5. Corridor-Scale GeoTIFF Inference & Efficiency Profiling
 
@@ -225,7 +234,7 @@ To protect sensitive cultural heritage locations while supporting reproducible r
 - **Dataset Specification:** [docs/DATASET_CARD.md](docs/DATASET_CARD.md)
 - **Bilingual Data Use Agreement & Access Guide (中英双语使用协议及申请指南):** [docs/DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)
 
-After approval, download the archives via `hf download TanWeiJie123/WallUnalignedCD-KH23 --repo-type dataset --local-dir ./WallUnalignedCD_KH23_v1.0_archives`, verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into `./data` via `for z in *.zip; do unzip -q "$z" -d ../data; done` (each `.zip` already contains the `WallUnalignedCD_KH23_v1.0/` root directory), and run `python ../data/WallUnalignedCD_KH23_v1.0/verify_dataset.py` to verify all files, splits, and checksums.
+After approval, download the archives via `hf download TanWeiJie123/WallUnalignedCD-KH23 --repo-type dataset --local-dir ./WallUnalignedCD_KH23_v1.0_archives`, enter the download folder (`cd WallUnalignedCD_KH23_v1.0_archives`), verify `sha256sum -c SHA256SUMS.txt`, extract all five archives into `../data` via `for z in *.zip; do unzip -q "$z" -d ../data; done` (each `.zip` already contains the `WallUnalignedCD_KH23_v1.0/` root directory), and run `python ../data/WallUnalignedCD_KH23_v1.0/verify_dataset.py` to verify all files, splits, and checksums.
 
 ---
 

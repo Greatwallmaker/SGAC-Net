@@ -38,7 +38,7 @@ from build_train_targets import build_128_targets  # noqa: E402
 DATA_ROOT = Path(os.environ.get("SGAC_WALL_DATA", "./data/WallUnalignedCD"))
 PACK_DIR = Path(os.environ.get("SGAC_VIEW_PACK", "./outputs/stage1_wall/view_pack"))
 TARGET_CACHE = Path(os.environ.get("SGAC_TARGET_CACHE", "./outputs/targets_128_dev.npz"))
-OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/sgac_wall"))
+OUT_BASE = Path(os.environ.get("SGAC_OUT_WALL", "./outputs/wall"))
 
 
 def _load_jsonl(path: Path):
@@ -506,8 +506,8 @@ def train_one_model(train_rows, val_rows, targets, id2t, args, tag: str, out_dir
                 acc[k] += info[k]
             n_b += 1
 
-        # Evaluate every 2 epochs or last 5 epochs
-        if (ep + 1) in (1, 3, 5) or (ep + 1) % 3 == 0 or (ep + 1) >= args.epochs - 4:
+        # Validate on key early epochs and every epoch from epoch 15 onward (ensures no mid/late peak such as ep 20 is missed)
+        if (ep + 1) in (1, 3, 5, 9, 12) or (ep + 1) >= 15:
             preds_val, al_st = evaluate_align_and_preds(ema_model, val_loader, val_rows, is_val=True, use_tta=False)
             skels = decode_pred_dict(preds_val, val_rows, tau_win=0.25, tau_pix=0.45, tau_chunk=0.58)
             m = evaluate_predictions(val_rows, skels, args.data_root, is_sealed=False, with_taxonomy=False)
@@ -600,12 +600,67 @@ def main():
         sk_val = decode_pred_dict(preds_val, val_full_rows, best_cfg["tau_win"], best_cfg["tau_pix"], best_cfg["tau_chunk"])
         sk_test = decode_pred_dict(preds_test, test_rows, best_cfg["tau_win"], best_cfg["tau_pix"], best_cfg["tau_chunk"])
 
+        # Exact 440-pair WallUnalignedCD-Reg upstream registration evaluation (Table 2 parity)
+        core_set = set(test_core_ids)
+        reg_rows = [r for r in test_rows if r["id"] in core_set]
+        reg_ds = WallSGACDataset(reg_rows, None, {}, args.pack_dir, args.data_root, mode="test")
+        reg_loader = DataLoader(reg_ds, batch_size=args.batch_size, shuffle=False, num_workers=2, pin_memory=True)
+        row_by_id = {r["id"]: r for r in reg_rows}
+        aux_dir = args.data_root / "sealed_test" / "aux"
+        pos_e, all_e, raw_pos_e, raw_all_e = [], [], [], []
+        dev = next(model.parameters()).device
+        model.eval()
+        with torch.inference_mode():
+            for batch in reg_loader:
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    o_reg = model(
+                        batch["sem_a"].to(dev), batch["sem_b"].to(dev),
+                        batch["f_a"].to(dev), batch["f_b"].to(dev),
+                        batch["wa"].to(dev), batch["wb"].to(dev),
+                        batch["oa"].to(dev), batch["ob"].to(dev),
+                        batch["ra"].to(dev), batch["rb"].to(dev),
+                    )
+                fl = o_reg["flow_ba"].float().cpu().numpy()
+                for j, u in enumerate(batch["id"]):
+                    with np.load(aux_dir / f"{u}.npz") as z:
+                        fl_gt = z["flow_ba"].astype(np.float32)
+                        vg = z["valid_ba"].astype(np.float32) > 0.5
+                    if not vg.any():
+                        continue
+                    r = row_by_id[u]
+                    dx, dy = float(r["dx"]), float(r["dy"])
+                    em = float(np.median(np.hypot((fl[j, 0] - fl_gt[0]) * dx, (fl[j, 1] - fl_gt[1]) * dy)[vg]))
+                    er = float(np.median(np.hypot(fl_gt[0] * dx, fl_gt[1] * dy)[vg]))
+                    all_e.append(em)
+                    raw_all_e.append(er)
+                    if r["is_changed"]:
+                        pos_e.append(em)
+                        raw_pos_e.append(er)
+
+        def _summ_reg(arr):
+            a = np.asarray(arr, dtype=np.float64)
+            return {
+                "n": int(len(a)),
+                "med_m": round(float(np.median(a)), 2),
+                "p90_m": round(float(np.percentile(a, 90)), 2),
+                "le2m_pct": round(float((a <= 2.0).mean() * 100.0), 1),
+                "le5m_pct": round(float((a <= 5.0).mean() * 100.0), 1),
+            }
+
+        reg_440 = {
+            "changed_pos_276": _summ_reg(pos_e),
+            "all_440": _summ_reg(all_e),
+            "raw_pos_276": _summ_reg(raw_pos_e),
+            "raw_all_440": _summ_reg(raw_all_e),
+        }
+
         rep = {
             "model": "SGAC-Net (Single Model, 0 RoMaV2, 0 MLP)",
             "params_M": round(sum(p.numel() for p in model.parameters()) / 1e6, 2),
             "best_epoch": st["epoch"],
             "locked_cfg": best_cfg,
             "val_core_align": al_val_core,
+            "sealed_test_registration_440": reg_440,
             "val_core": evaluate_predictions(val_full_rows, sk_val, args.data_root, is_sealed=False, subset_ids=val_core_ids, with_taxonomy=True),
             "val_full": evaluate_predictions(val_full_rows, sk_val, args.data_root, is_sealed=False, subset_ids=val_full_ids, with_taxonomy=True),
             "test_core": evaluate_predictions(test_rows, sk_test, args.data_root, is_sealed=True, subset_ids=test_core_ids, with_taxonomy=False),

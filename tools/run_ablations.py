@@ -66,6 +66,11 @@ ABLATION_SPECS = {
         "loss_kw": {"use_vol_ce": True, "use_dir_loss": True, "plain_loss": False},
         "desc": "w/o Structure & Orientation Guidance (sem+f+rgb only)",
     },
+    "m3c_ori_wrapped": {
+        "model_kw": {"use_aligner": True, "ori_mode": "wrapped_angle"},
+        "loss_kw": {"use_vol_ce": True, "use_dir_loss": True, "plain_loss": False},
+        "desc": "Scalar wrapped angle theta/pi (replacing continuous double-angle tangent)",
+    },
     # Section 2: DS-Align Internal Mechanics
     "ds_stage_a": {
         "model_kw": {"use_aligner": True, "align_stage": "a"},
@@ -288,7 +293,7 @@ def run_wall_ablation(variant: str, epochs: int = 28):
                     pe.mul_(ema_d).add_(pm, alpha=1.0 - ema_d)
             n_b += 1
 
-        if (ep + 1) in (6, 12, 18, 22, 25, epochs):
+        if (ep + 1) in (6, 12, 16, 18, 20, 22, 24, 25, 26, 27, epochs):
             pv, al_st = evaluate_align_and_preds(ema, vc_l, val_core_rows, is_val=True, use_tta=False)
             sk = decode_pred_dict(pv, val_core_rows, tau_win=0.25, tau_pix=0.45, tau_chunk=0.58)
             m = evaluate_predictions(val_core_rows, sk, WALL_ROOT, is_sealed=False, with_taxonomy=False)
@@ -489,7 +494,8 @@ def run_wrcd_ablation(variant: str, epochs: int = 30):
             if use_al:
                 al = o["align"]; fg = b["flow_gt"].float(); vg = b["val_gt"].float(); vs = vg.sum().clamp_min(1.0)
                 def _ch(p): return (torch.sqrt(((p.float() - fg) ** 2).sum(1, keepdim=True) + 0.25) - 0.5).mul(vg).sum() / vs
-                lv32 = corr_volume_bilinear_ce(al["vol32_logits"], fg, vg, R=4, step_px=16.0) if lkw.get("use_vol_ce", True) else fg.new_tensor(0.0)
+                use_v32 = lkw.get("use_vol_ce", True) and lkw.get("use_vol32", True)
+                lv32 = corr_volume_bilinear_ce(al["vol32_logits"], fg, vg, R=4, step_px=16.0) if use_v32 else fg.new_tensor(0.0)
                 use_v64 = lkw.get("use_vol_ce", True) and lkw.get("use_vol64", True)
                 lv64 = corr_volume_bilinear_ce(al["vol64_logits"], fg - al["flow_coarse"].detach().float(), vg, R=3, step_px=8.0) if use_v64 else fg.new_tensor(0.0)
                 l_al = 0.3 * _ch(al["flow_affine"]) + 0.4 * _ch(al["flow_coarse"]) + 1.0 * _ch(al["flow_ba"]) + 1.2 * lv32 + 1.6 * lv64
@@ -503,7 +509,7 @@ def run_wrcd_ablation(variant: str, epochs: int = 30):
                     pe.mul_(d_ema).add_(pm, alpha=1.0 - d_ema)
             n_b += 1
 
-        if (ep + 1) in (10, 18, 24, 28, epochs):
+        if (ep + 1) in (10, 15, 18, 20, 22, 24, 26, 28, epochs):
             pv, al_st = _pred(ema, va_l, use_tta=False)
             m = eval_wrcd_metrics(pv, va_names, WRCD_DIR, thr=0.50)
             f1 = m["pixel"]["F1"]
@@ -517,7 +523,7 @@ def run_wrcd_ablation(variant: str, epochs: int = 30):
     pv, al_va = _pred(ema, va_l, use_tta=True)
     pt, al_te = _pred(ema, te_l, use_tta=True)
     best_thr, best_vf1 = 0.5, -1.0
-    for thr in (0.30, 0.40, 0.50, 0.60, 0.70, 0.80):
+    for thr in (0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.85, 0.88, 0.90):
         f1 = eval_wrcd_metrics(pv, va_names, WRCD_DIR, thr=thr)["pixel"]["F1"]
         if f1 > best_vf1:
             best_vf1, best_thr = f1, thr

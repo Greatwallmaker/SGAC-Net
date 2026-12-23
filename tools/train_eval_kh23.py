@@ -1,6 +1,6 @@
 """SGAC-Net Zero-Shot & Few-Shot Cross-Era Evaluation on KH23 (1970s KH-9 -> Modern).
 
-Reproduces the 50-year cross-era benchmark reported in the IEEE TGRS paper on KH23
+Reproduces the 50-year cross-era benchmark reported in the SGAC-Net paper on KH23
 (strict spatial split: KH-Train9 -> KH-Eval14, minimum inter-split distance 1.81 km):
 
   - Physical scale: 0.5x (~0.52 m/px), 512x512 Hann-blended sliding windows
@@ -22,7 +22,7 @@ Usage:
       --kh23_root ./data/WallUnalignedCD_KH23_v1.0/KH23 \\
       --wall_data ./data/WallUnalignedCD_KH23_v1.0/WallUnalignedCD \\
       --stage1_ckpt ./outputs/stage1_wall/best_wall_backbone.pt \\
-      --sgac_ckpt ./outputs/sgac_wall/sgac_single_best.pt \\
+      --sgac_ckpt ./outputs/wall/sgac_single_best.pt \\
       --out_dir ./outputs/kh23 --stage all --arches sgac
 """
 from __future__ import annotations

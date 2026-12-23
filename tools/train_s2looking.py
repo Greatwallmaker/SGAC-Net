@@ -37,7 +37,7 @@ from sgac_net.models.sgac_net import SGACNet, ConvGN, ResGN, warp_b_from_a  # no
 
 
 S2_ROOT = Path(os.environ.get("SGAC_S2LOOKING_ROOT", "./data/S2Looking"))
-OUT_BASE = Path(os.environ.get("SGAC_OUT_S2LOOKING", "./outputs/sgac_s2looking"))
+OUT_BASE = Path(os.environ.get("SGAC_OUT_S2LOOKING", "./outputs/s2looking"))
 DINOV3_DIR = os.environ.get("SGAC_DINOV3_DIR", "./weights/dinov3-vitl16-pretrain-sat493m")
 HFDEPS_DIR = os.environ.get("SGAC_HFDEPS_DIR", "")
 
@@ -204,12 +204,17 @@ def _bce_dice(logit, target, pos_boost=4.0):
 def evaluate_s2(model, loader, thrs=(0.35, 0.45, 0.50, 0.55, 0.65), use_tta: bool = False):
     model.eval()
     stats = {thr: [0, 0, 0] for thr in thrs}  # tp, fp, fn
+    flow_mags = []
     for t1, t2, lbl, _ in loader:
         # t1, t2: (1, 4, 3, 512, 512) -> (4, 3, 512, 512)
         x1 = t1[0].cuda(non_blocking=True)
         x2 = t2[0].cuda(non_blocking=True)
         with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-            pr = torch.sigmoid(model(x1, x2)["logit_any_512"].float())[:, 0]  # (4, 512, 512)
+            o1 = model(x1, x2)
+            pr = torch.sigmoid(o1["logit_any_512"].float())[:, 0]  # (4, 512, 512)
+            if "flow_ba" in o1:
+                fl = o1["flow_ba"].float()
+                flow_mags.append(float(torch.linalg.vector_norm(fl, dim=1).mean().item()))
             if use_tta:
                 pr2 = torch.flip(torch.sigmoid(model(torch.flip(x1, [-1]), torch.flip(x2, [-1]))["logit_any_512"].float())[:, 0], [-1])
                 pr = 0.5 * (pr + pr2)
@@ -228,6 +233,8 @@ def evaluate_s2(model, loader, thrs=(0.35, 0.45, 0.50, 0.55, 0.65), use_tta: boo
         p = tp / max(tp + fp, 1); r = tp / max(tp + fn, 1)
         f1 = 2 * p * r / max(p + r, 1e-8); iou = tp / max(tp + fp + fn, 1)
         out[str(thr)] = {"P": round(p * 100, 2), "R": round(r * 100, 2), "F1": round(f1 * 100, 2), "IoU": round(iou * 100, 2)}
+    if flow_mags:
+        out["mean_flow_px"] = round(float(np.mean(flow_mags)), 4)
     return out
 
 
@@ -331,16 +338,18 @@ def main():
 
     model.load_state_dict(torch.load(out_dir / "best.pt", map_location="cpu", weights_only=False))
     va_all = evaluate_s2(model, va_loader, thrs=(0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75), use_tta=True)
-    best_thr = max(va_all.keys(), key=lambda k: va_all[k]["F1"])
+    thr_keys = [k for k in va_all.keys() if k != "mean_flow_px"]
+    best_thr = max(thr_keys, key=lambda k: va_all[k]["F1"])
     te_all = evaluate_s2(model, te_loader, thrs=(0.50, float(best_thr)), use_tta=True)
     rep = {
         "model": f"S2Looking_{args.arch}", "best_epoch": best_ep,
         "best_thr_on_val": float(best_thr),
+        "test_flow_mean_px": te_all.get("mean_flow_px", 0.0),
         "val_tta": va_all, "test_tta": te_all,
     }
     (out_dir / "report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
     tbest = te_all[str(float(best_thr))]
-    print(f"[S2 {args.arch}] FINAL TEST (thr={best_thr}) | P={tbest['P']:.2f}% R={tbest['R']:.2f}% F1={tbest['F1']:.2f}% IoU={tbest['IoU']:.2f}%", flush=True)
+    print(f"[S2 {args.arch}] FINAL TEST (thr={best_thr}, mean_flow={rep['test_flow_mean_px']:.4f}px) | P={tbest['P']:.2f}% R={tbest['R']:.2f}% F1={tbest['F1']:.2f}% IoU={tbest['IoU']:.2f}%", flush=True)
 
 
 if __name__ == "__main__":

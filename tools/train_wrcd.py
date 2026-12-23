@@ -45,7 +45,7 @@ from sgac_net.models.tas_decode import decode_one_tile  # noqa: E402
 
 
 WRCD_DIR = Path(os.environ.get("SGAC_WRCD_UNALIGNED", "./data/WRCD_Unaligned"))
-OUT_BASE = Path(os.environ.get("SGAC_OUT_WRCD", "./outputs/sgac_wrcd"))
+OUT_BASE = Path(os.environ.get("SGAC_OUT_WRCD", "./outputs/wrcd"))
 DINOV3_DIR = os.environ.get("SGAC_DINOV3_DIR", "./weights/dinov3-vitl16-pretrain-sat493m")
 HFDEPS_DIR = os.environ.get("SGAC_HFDEPS_DIR", "")
 WRCD_GSD = 1.14  # meters/pixel (Google Earth L17 Wuhan)
@@ -148,6 +148,10 @@ class WRCDRoadViewDataset(Dataset):
 def run_stage_enc(args):
     out_dir = args.out_base / "stage1_road"
     pack_dir = out_dir / "view_pack"
+    random.seed(42)
+    np.random.seed(42)
+    torch.manual_seed(42)
+    torch.cuda.manual_seed_all(42)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     tr_names = _load_list(args.data_dir / "list" / "train_fit.txt")
@@ -392,6 +396,10 @@ def run_stage_sgac(args):
     pack_dir = args.out_base / "stage1_road" / "view_pack"
     tag = ("sgac_wrcd_unaligned" if args.unaligned else "sgac_wrcd_aligned") + args.tag_suffix
     out_dir = args.out_base / tag
+    random.seed(42)
+    np.random.seed(42)
+    torch.manual_seed(42)
+    torch.cuda.manual_seed_all(42)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     tr_names = _load_list(args.data_dir / "list" / "train_fit.txt")
