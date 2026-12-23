@@ -259,4 +259,4 @@ If you use this codebase or the **WallUnalignedCD** / **KH23** benchmarks in you
 
 - **Source Code:** Released under the [MIT License](LICENSE).
 - **Datasets & Annotations:** Released for non-commercial academic and cultural heritage conservation research under `CC BY-NC-SA 4.0` and the bilingual [Data Use Agreement](docs/DATA_USE_AGREEMENT.md) via Hugging Face Gated Access (Manual Approval).
-- **Acknowledgements:** Our implementation builds upon [DINOv3](https://github.com/facebookresearch/dinov3) and evaluates public remote sensing datasets including [WRCD / UGRoadUpd](https://github.com/zhou-c-s/UGRoadUpd), [S2Looking](https://github.com/S2Looking/Dataset), and declassified USGS KH-9 Hexagon reconnaissance imagery.
+- **Acknowledgements:** Our implementation builds upon [DINOv3](https://github.com/facebookresearch/dinov3) and evaluates public remote sensing datasets including [WRCD / UGRoadUpd](https://github.com/fightingMinty/Road-Change-Detection-Dataset), [S2Looking](https://github.com/S2Looking/Dataset), and declassified USGS KH-9 Hexagon reconnaissance imagery.

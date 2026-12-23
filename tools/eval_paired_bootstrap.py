@@ -178,8 +178,12 @@ def load_ctrl_skels(ckpt_path: Path, rep_path: Path, test_rows: list[dict], use_
 def load_skels_by_spec(kind: str, ckpt: Path | None, rep: Path | None, skel_npz: Path | None, test_rows: list[dict], data_root: Path, pack_dir: Path, align_dir: Path) -> dict:
     if kind == "skel_npz":
         if skel_npz is None:
-            raise ValueError("kind='skel_npz' requires --skel_a / --skel_b path to a .npz dictionary of boolean 512x512 masks.")
-        with np.load(skel_npz) as z:
+            raise ValueError("kind='skel_npz' requires --skel_a / --skel_b path to a .npz archive of boolean 512x512 masks.")
+        with np.load(skel_npz, allow_pickle=False) as z:
+            if "ids" in z.files and "skels" in z.files:
+                ids = [str(u) for u in z["ids"]]
+                sk = z["skels"]
+                return {u: sk[i].astype(bool) for i, u in enumerate(ids)}
             return {k: z[k].astype(bool) for k in z.files}
     if ckpt is None or rep is None:
         raise ValueError(f"kind='{kind}' requires both checkpoint and report JSON paths.")

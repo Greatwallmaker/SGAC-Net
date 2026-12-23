@@ -149,9 +149,13 @@ class DINOv3WallEncoder(nn.Module):
         gh, gw = H // self.patch_size, W // self.patch_size
         n_spatial = gh * gw
 
+        last_idx = len(out.hidden_states) - 1
         taps = []
         for idx, proj in zip(self.tap_layers, self.layer_projs):
-            tok = out.hidden_states[idx][:, self.n_prefix:self.n_prefix + n_spatial, :]
+            # transformers >= 4.57 sets tie_last_hidden_states=False so hidden_states[-1]
+            # omits the final LayerNorm; use out.last_hidden_state for exact checkpoint parity.
+            hs = out.last_hidden_state if idx == last_idx else out.hidden_states[idx]
+            tok = hs[:, self.n_prefix:self.n_prefix + n_spatial, :]
             fmap = tok.transpose(1, 2).contiguous().view(B, self.hidden_size, gh, gw)
             taps.append(proj(fmap))
         sem = self.sem_fuse(torch.cat(taps, dim=1))  # (B, 128, 32, 32)

@@ -399,7 +399,7 @@ def main():
         (OUT_ROOT / "train_history.json").write_text(json.dumps(history, indent=2), "utf8")
 
     if not args.skip_export:
-        ckpt = torch.load(ckpt_path, map_location=device)
+        ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model"])
         print(f"Loaded best checkpoint (ep={ckpt['epoch']}, metrics={ckpt['metrics']}) for full view_pack export...", flush=True)
         export_all_views(model, DATA_ROOT, OUT_ROOT, device, bs=32)
