@@ -419,7 +419,7 @@ def evaluate_align_and_preds(model, loader, rows, is_val: bool = True, use_tta: 
     return preds, align_stats
 
 
-def decode_pred_dict(preds_map, rows, tau_win, tau_pix, tau_chunk, workers: int = 8):
+def decode_pred_dict(preds_map, rows, tau_win, tau_pix, tau_chunk, r_cover_m: float = 5.0, workers: int = 8):
     def _one(r):
         u = r["id"]
         d = preds_map[u]
@@ -430,7 +430,7 @@ def decode_pred_dict(preds_map, rows, tau_win, tau_pix, tau_chunk, workers: int 
             d["p_ep"].astype(np.float32),
             d["p_win"],
             float(r["dx"]), float(r["dy"]),
-            tau_win=tau_win, tau_pix=tau_pix, tau_chunk=tau_chunk,
+            tau_win=tau_win, tau_pix=tau_pix, tau_chunk=tau_chunk, r_cover_m=r_cover_m,
         )
         return u, sk
 

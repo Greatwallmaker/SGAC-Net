@@ -57,18 +57,18 @@ Monitoring wall-trace disappearance and reappearance along narrow `2–5 m` Ming
 | RoMa v2 + DINOv3-SiamUNet | 3.07 | RoMa v2 | 72.23 | 78.52 | 75.24 | 58.01 | **57.07** | 463 | 8.09 |
 | **SGAC-Net** | **9.33** | **DS-Align** | **76.02** | **81.19** | **78.52** | **60.12** | 56.85 | 783 | 4.96 |
 
-*Note: Foundation-model rows exclude the frozen backbone (`305.2 M` DINOv3 ViT-L/16 or `94.38 M` SAM ViT-B); `SGAC-Seg`† includes its six fine-tuned DINOv3 ViT blocks, and two-stage registration rows report detector parameters only.*
+*Note: Foundation-model rows exclude the frozen encoder/backbone (`305.2 M` dual-stream DINOv3 encoder; `94.38 M` total SAM-CD parameters); `SGAC-Seg`† includes its six fine-tuned DINOv3 ViT blocks, and two-stage registration rows report detector parameters only.*
 
 - **Self-Supervised Alignment (No Displacement GT):** Trained without analytical displacement labels via Eq. (10), SGAC-Net attains **75.46%** $\mathrm{CL\_F1}@5\mathrm{m}$, `N_cc = 840`, and `6.01%` UT-FAR (`+2.57` pp over raw DINOv3-SiamUNet, `p = 0.0030`).
 - **Upstream Registration (`WallUnalignedCD-Reg`):** Single-pass DS-Align achieves **0.0% identity fallback**, `4.21 m` $\mathrm{AL}_{\mathrm{p90}}$, and **93.9%** $\le 5\text{ m}$ coverage at **31.5 ms/pair** standalone FP32 latency (`20.3 ms/pair` embedded BF16).
-- **Backbone Generality (ResNet-50):** Substituting ImageNet-1K ResNet-50 for DINOv3 yields a 3-seed mean of **69.33 ± 0.73%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+3.95` pp default-seed gain over raw ResNet-50-SiamUNet, `p = 0.0008`), surpassing all non-DINOv3 external baselines.
+- **Backbone Generality (ResNet-50):** Substituting ImageNet-1K ResNet-50 for DINOv3 yields a 3-seed mean of **69.33 ± 0.73%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+3.95` pp default-seed gain over raw ResNet-50-SiamUNet, `p = 0.0012`), surpassing all non-DINOv3 external baselines.
 
 ### 2. Cross-Domain & Cross-Era Generalization
 
 | Benchmark | Protocol | Key Metrics | Best External / Same-Backbone Control | **SGAC-Net (Ours)** |
 | :--- | :--- | :--- | :---: | :---: |
-| **WRCD-Unaligned** ($\pm 25\text{ px}$ perspective) | Target-domain supervised | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `58.76 / 41.60 / 51.69 / 6.66` (SEIFNet)<br>`66.17 / 49.45 / 53.24 / 5.59` (DINOv3-SiamUNet) | **67.01 / 50.39 / 54.54 / 5.83** (`AL_med`: `13.25 -> 5.23 px`) |
-| **Native WRCD** ($\approx 4.05\text{ px}$ residual) | Zero-shot transfer | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `51.91 / 35.05 / 45.71 / 4.99` (CGNet, sup.)<br>`67.06 / 50.45 / 54.14 / 6.78` (DINOv3-SiamUNet, sup.) | **68.46 / 52.04 / 56.36 / 3.21** |
+| **WRCD-Unaligned** ($\pm 25\text{ px}$ perspective) | Target-domain supervised | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `58.76 / 41.60 / 51.69 / 6.66` (SEIFNet)<br>`66.17 / 49.45 / 53.24 / 5.59` (DINOv3-SiamUNet) | **67.01 / 50.39 / 54.54 / 5.83** (`AL_med`: `13.17 -> 5.23 px`) |
+| **Native WRCD** (native co-registration offsets) | Zero-shot transfer | `F1 / IoU1 / CL_F1@5m / UT-FAR` (%) | `51.91 / 35.05 / 45.71 / 4.99` (CGNet, sup.)<br>`67.06 / 50.45 / 54.14 / 6.78` (DINOv3-SiamUNet, sup.) | **68.46 / 52.04 / 56.36 / 3.21** |
 | **S2Looking** (Off-nadir buildings, zero displacement GT) | Target-domain supervised | `P / R / F1 / IoU1` (%) | `68.95 / 63.55 / 66.14 / 49.41` (ChangerEx-R50)<br>`66.67 / 68.99 / 67.81 / 51.30` (DINOv3-SiamUNet, `3.17 M`) | **67.59 / 68.57 / 68.08 / 51.60** (`0.041 px` auto-gated displacement) |
 | **KH-Eval14** (50-year 1970s KH-9 -> modern) | Zero-shot | `Event Rec. / Relax-Rec / Relax-F2` (%) | `82.6 / 36.5 / 11.4` (DINOv3-SiamUNet) | **67.4 / 43.1 / 16.3** ($\hat{Y}_{\mathrm{early}}$, `2.602%` flagged) |
 | **KH-Eval14** (50-year 1970s KH-9 -> modern) | Few-shot (`KH-Train9`) | `Event Rec. / Relax-Rec / Best F1 / F2` (%) | `89.1 / 44.1 / 15.3 / 25.0` (DINOv3-SiamUNet) | **93.5 / 58.7 / 17.6 / 28.1** (`1.453%` flagged @0.25) |
@@ -111,7 +111,8 @@ SGAC-Net/
 │   ├── train_wrcd.py                         # WRCD-Unaligned training & zero-shot native WRCD evaluation
 │   ├── train_s2looking.py                    # S2Looking self-supervised alignment training & evaluation
 │   ├── train_sgac_seg.py                     # Standalone single-date wall extractor (SGAC-Seg)
-│   ├── train_dinov3_control.py               # Same-backbone DINOv3-SiamUNet control baseline
+│   ├── align_romav2.py                       # Offline 3-tier RoMa v2 displacement exporter for control baselines
+│   ├── train_dinov3_control.py               # Same-backbone DINOv3-SiamUNet control baseline (raw & RoMa v2)
 │   ├── run_ablations.py                      # Component and operator-form ablation runner
 │   └── infer_corridor.py                     # Streaming Hann-windowed GeoTIFF corridor inference + GeoJSON export
 └── sample_data/                              # 3 anonymized 512x512 WallUnalignedCD pairs for instant verification
@@ -180,8 +181,10 @@ python tools/train_wrcd.py --stage all --unaligned 1
 # (e) S2Looking (off-nadir buildings, zero displacement ground truth)
 python tools/train_s2looking.py
 
-# (f) Standalone single-date wall extractor (SGAC-Seg) & component ablations
+# (f) Standalone single-date wall extractor (SGAC-Seg), RoMa v2 control & component ablations
 python tools/train_sgac_seg.py
+python tools/align_romav2.py --split all
+python tools/train_dinov3_control.py --mode all
 python tools/run_ablations.py --help
 ```
 

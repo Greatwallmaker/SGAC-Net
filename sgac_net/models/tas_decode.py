@@ -118,11 +118,11 @@ def decode_one_tile(
         if q < tau_chunk:
             break
         pts = c_coords[idx]
-        if selected_pts:
+        if r_cover_m > 0.0 and selected_pts:
             # Check fraction of chunk pixels already covered within r_cover_m by higher-scoring parallel strokes
             all_sel = np.concatenate(selected_pts, axis=0)
             dmin = np.sqrt(((pts[:, None, :] - all_sel[None, :, :]) ** 2).sum(axis=-1)).min(axis=1)
-            # Only penalize parallel non-contiguous redundancy (mean overlap > 80% within 4m)
+            # Only penalize parallel non-contiguous redundancy (mean overlap > 80% within 0.8 * r_cover_m)
             if float((dmin <= 0.8 * r_cover_m).mean()) > 0.85:
                 continue
         for y, x in chunks[idx]:

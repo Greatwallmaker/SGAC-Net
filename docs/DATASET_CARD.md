@@ -97,7 +97,7 @@ WallUnalignedCD_KH23_v1.0/KH23/
 
 ### 3.1 WRCD-Unaligned & Native WRCD (Perspective-Warped Roads)
 Built deterministically from the `1.14 m/px` Wuhan Road Change Detection (WRCD / UGRoadUpd) dataset (`1,960` `512 × 512` pairs: `756` train, `196` val, `28` excluded spatial-buffer pairs, and `980` test pairs including `841` unchanged negative tiles) via `tools/build_wrcd_unaligned.py`:
-- Applies uniform $\mathcal{U}[-25, +25]\text{ px}$ four-corner perspective homographies to $T_1$ tiles atop cross-year radiometric variation and an approximate `4.05 px` native co-registration residual (`13.25 px` median displacement, `20.61 px` 90th percentile).
+- Applies uniform $\mathcal{U}[-25, +25]\text{ px}$ four-corner perspective homographies to $T_1$ tiles atop native cross-year radiometric variation and co-registration offsets (`13.25 px` full-dataset median displacement, `20.61 px` 90th percentile; `13.17 px` valid-domain test median).
 - Models trained on `WRCD-Unaligned` are additionally evaluated **zero-shot** without retraining on native WRCD.
 
 ### 3.2 S2Looking (Off-Nadir Rural Buildings)

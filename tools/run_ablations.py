@@ -385,8 +385,9 @@ def run_wall_tas_ablation():
         "raw_050_no_gate": ("Raw thr=0.50 + Skeletonize (no gate, no TAS)", lambda p, rl: _raw_skel(p, rl, 0.0, 0.50)),
         "wo_tas_with_gate": (f"Scene Gate (tw={tw}) + Raw thr={tp} Skeletonize (NO-TAS)", lambda p, rl: _raw_skel(p, rl, tw, tp)),
         "tas_wo_win_gate": (f"TAS-Decode w/o Scene Gate (tw=0, tp={tp}, tc={tc})", lambda p, rl: decode_pred_dict(p, rl, 0.0, tp, tc)),
-        "tas_wo_chunk": (f"TAS-Decode w/o Chunk Dedup (tw={tw}, tp={tp}, tc=0.0)", lambda p, rl: decode_pred_dict(p, rl, tw, tp, 0.0)),
-        "tas_full": (f"Full TAS-Decode (tw={tw}, tp={tp}, tc={tc})", lambda p, rl: decode_pred_dict(p, rl, tw, tp, tc)),
+        "tas_wo_dedup": (f"TAS-Decode w/o Spatial Suppression (tw={tw}, tp={tp}, tc={tc}, r_cover=0.0)", lambda p, rl: decode_pred_dict(p, rl, tw, tp, tc, r_cover_m=0.0)),
+        "tas_wo_chunk": (f"TAS-Decode w/o Chunk Pruning & Spatial Suppression (tw={tw}, tp={tp}, tc=0.0, r_cover=0.0)", lambda p, rl: decode_pred_dict(p, rl, tw, tp, 0.0, r_cover_m=0.0)),
+        "tas_full": (f"Full TAS-Decode (tw={tw}, tp={tp}, tc={tc}, r_cover=5.0)", lambda p, rl: decode_pred_dict(p, rl, tw, tp, tc, r_cover_m=5.0)),
     }
     res = {}
     for k, (desc, fn) in configs.items():

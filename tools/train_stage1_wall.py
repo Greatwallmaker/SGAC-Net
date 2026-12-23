@@ -306,10 +306,16 @@ def main():
     ap.add_argument("--lr_head", type=float, default=3e-4)
     ap.add_argument("--lr_vit", type=float, default=3e-5)
     ap.add_argument("--unfreeze_last_n", type=int, default=6)
+    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--export_only", action="store_true")
     ap.add_argument("--skip_export", action="store_true")
     args = ap.parse_args()
 
+    import random
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     torch.backends.cudnn.benchmark = True
     device = torch.device(f"cuda:{args.gpu}")
     OUT_ROOT.mkdir(parents=True, exist_ok=True)

@@ -27,9 +27,11 @@ import numpy as np
 try:
     import rasterio
     from rasterio.windows import Window
+    from rasterio.warp import transform as rio_transform
 except ImportError:
     rasterio = None
     Window = None
+    rio_transform = None
 from scipy import ndimage
 from skimage.morphology import skeletonize
 import torch
@@ -243,10 +245,29 @@ def infer_pair_large_scene(
         raise ImportError("rasterio is required for GeoTIFF streaming inference (pip install rasterio).")
     t_start = time.time()
     with rasterio.open(tif_a) as sa, rasterio.open(tif_b) as sb:
-        W, H = min(sa.width, sb.width), min(sa.height, sb.height)
+        if sa.crs is not None and sb.crs is not None and sa.crs != sb.crs:
+            raise ValueError(f"CRS mismatch between T1 ({sa.crs}) and T2 ({sb.crs}); reproject to a shared CRS first.")
+        dx_a, dy_a = _compute_gsd_m(sa)
         dx, dy = _compute_gsd_m(sb)
+        if max(abs(dx_a - dx) / max(dx, 1e-6), abs(dy_a - dy) / max(dy, 1e-6)) > 0.15:
+            raise ValueError(f"GSD mismatch between T1 ({dx_a:.3f}x{dy_a:.3f} m) and T2 ({dx:.3f}x{dy:.3f} m).")
+        if sa.width != sb.width or sa.height != sb.height:
+            print(f"[WARN] Raster sizes differ: T1=({sa.width}x{sa.height}) vs T2=({sb.width}x{sb.height}); cropping common overlap.", flush=True)
+        W, H = min(sa.width, sb.width), min(sa.height, sb.height)
         transform = sb.transform
-        crs_str = str(sb.crs)
+        need_reproj = (sb.crs is not None and not sb.crs.is_geographic)
+        crs_str = "EPSG:4326" if sb.crs is not None else "PIXEL"
+
+        def _px_to_wgs84(xs_px, ys_px):
+            xs_nat, ys_nat = [], []
+            for x_p, y_p in zip(xs_px, ys_px):
+                xn, yn = transform * (float(x_p), float(y_p))
+                xs_nat.append(float(xn))
+                ys_nat.append(float(yn))
+            if need_reproj:
+                xs_wgs, ys_wgs = rio_transform(sb.crs, "EPSG:4326", xs_nat, ys_nat)
+                return [float(v) for v in xs_wgs], [float(v) for v in ys_wgs]
+            return xs_nat, ys_nat
 
         xs = list(range(0, max(1, W - 512 + 1), stride))
         if xs[-1] + 512 < W:
@@ -266,6 +287,7 @@ def infer_pair_large_scene(
         acc_pwin = np.zeros((Hs, Ws), dtype=np.float32)
         acc_fx = np.zeros((Hs, Ws), dtype=np.float32)
         acc_fy = np.zeros((Hs, Ws), dtype=np.float32)
+        acc_tas = np.zeros((Hs, Ws), dtype=bool)
         acc_cg = np.zeros((Hs, Ws), dtype=np.float32) if "cgnet" in baselines else None
         acc_su = np.zeros((Hs, Ws), dtype=np.float32) if "siamunet" in baselines else None
 
@@ -378,6 +400,8 @@ def infer_pair_large_scene(
                 vm512 = cv2.resize(vmask128, (512, 512), interpolation=cv2.INTER_NEAREST) > 0.5
                 sk &= vm512
                 if sk.any():
+                    sk128 = sk.reshape(128, 4, 128, 4).any(axis=(1, 3))
+                    acc_tas[ys0:ys1, xs0:xs1] |= sk128[:hh, :ww]
                     len_m = float(sk.sum()) * 0.5 * (dx + dy)
                     e_score = float(pe_np[j][pa_np[j] >= tas_cfg["tau_pix"]].mean()) if (pa_np[j] >= tas_cfg["tau_pix"]).any() else 0.0
                     l_score = float(pl_np[j][pa_np[j] >= tas_cfg["tau_pix"]].mean()) if (pa_np[j] >= tas_cfg["tau_pix"]).any() else 0.0
@@ -426,8 +450,8 @@ def infer_pair_large_scene(
         wall_sk = skeletonize(wall_union) if wall_union.any() else np.zeros_like(wall_union)
         total_wall_m = float(wall_sk.sum()) * step_m_s
 
-        chg_mask = (p_any >= tas_cfg["tau_pix"]) & valid_g
-        # Remove tiny 1-2px mosaic specks (<5m)
+        # Global TAS-Decode change mask fused across overlapping tiles (respects tau_win, tau_pix, tau_chunk, r_cover)
+        chg_mask = acc_tas & valid_g
         chg_sk = skeletonize(chg_mask) if chg_mask.any() else np.zeros_like(chg_mask)
 
         # Connected components -> topologically traced GeoJSON change polylines!
@@ -458,16 +482,19 @@ def infer_pair_large_scene(
 
             # Pixel -> WGS84 lon/lat along traced 8-connected skeleton chains
             cy, cx = float(ys_c.mean()) * 4.0, float(xs_c.mean()) * 4.0
-            lon_c, lat_c = transform * (cx, cy)
+            lon_list, lat_list = _px_to_wgs84([cx], [cy])
+            lon_c, lat_c = lon_list[0], lat_list[0]
             sh_m = float(np.median(np.hypot(fx_g[m_sk] * dx, fy_g[m_sk] * dy)))
             geo_chains = []
             for ch in chains_yx:
                 simp = _rdp_simplify(ch, eps=0.35)
                 if len(simp) >= 2:
+                    xs_ch = [float(x) * 4.0 for _, x in simp]
+                    ys_ch = [float(y) * 4.0 for y, _ in simp]
+                    lons_ch, lats_ch = _px_to_wgs84(xs_ch, ys_ch)
                     geo_chains.append([
-                        [round(float((transform * (float(x) * 4.0, float(y) * 4.0))[0]), 7),
-                         round(float((transform * (float(x) * 4.0, float(y) * 4.0))[1]), 7)]
-                        for y, x in simp
+                        [round(lon_v, 7), round(lat_v, 7)]
+                        for lon_v, lat_v in zip(lons_ch, lats_ch)
                     ])
             if len(geo_chains) == 1:
                 geom = {"type": "LineString", "coordinates": geo_chains[0]}

@@ -73,19 +73,27 @@ class DINOv3WallEncoder(nn.Module):
         for p in self.backbone.parameters():
             p.requires_grad = False
         if unfreeze_last_n > 0:
+            inner = getattr(self.backbone, "model", None)
             layers = getattr(self.backbone, "layer", None)
             if layers is None:
                 layers = getattr(getattr(self.backbone, "encoder", None), "layer", None)
+            if layers is None and inner is not None:
+                layers = getattr(inner, "layer", None)
+                if layers is None:
+                    layers = getattr(getattr(inner, "encoder", None), "layer", None)
             assert layers is not None, "Could not locate transformer layers on DINOv3ViTModel"
             n_tot = len(layers)
             for blk in layers[max(0, n_tot - unfreeze_last_n):]:
                 for p in blk.parameters():
                     p.requires_grad = True
-            for attr in ("norm", "layernorm"):
-                mod = getattr(self.backbone, attr, None)
-                if mod is not None:
-                    for p in mod.parameters():
-                        p.requires_grad = True
+            for container in (self.backbone, inner):
+                if container is None:
+                    continue
+                for attr in ("norm", "layernorm"):
+                    mod = getattr(container, attr, None)
+                    if mod is not None:
+                        for p in mod.parameters():
+                            p.requires_grad = True
 
         # Multi-layer 32x32 DINOv3 fusion -> `sem` (128x32x32)
         self.layer_projs = nn.ModuleList([

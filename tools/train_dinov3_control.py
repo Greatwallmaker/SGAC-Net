@@ -114,7 +114,13 @@ class ControlDataset(Dataset):
         if use_romav2:
             for r in rows:
                 u = r["id"]
-                with np.load(align_dir / f"{u}.npz") as z:
+                fp = align_dir / f"{u}.npz"
+                if not fp.is_file():
+                    raise FileNotFoundError(
+                        f"Missing offline RoMa v2 displacement file {fp}. "
+                        f"Run `python tools/align_romav2.py --split all --out_dir {align_dir}` first."
+                    )
+                with np.load(fp) as z:
                     self.flows[u] = np.nan_to_num(z["flow_ba"].astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
 
     def __len__(self):

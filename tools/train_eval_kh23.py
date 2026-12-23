@@ -894,11 +894,12 @@ def infer_site_e2e(model: EndToEndKHModel, img_a_u8: np.ndarray, img_b_u8: np.nd
 
 
 def infer_eval14(model: EndToEndKHModel, imagery_root: Path, eval_sites: list[str], mode: str,
-                 out_dir: Path, scale: float = 0.5, batch_size: int = 4, tta: bool = True):
+                 out_dir: Path, scale: float = 0.5, batch_size: int = 4, tta: bool = True,
+                 overwrite: bool = False):
     out_dir.mkdir(parents=True, exist_ok=True)
     for site in eval_sites:
         npz_path = out_dir / f"{site}.npz"
-        if npz_path.exists():
+        if npz_path.exists() and not overwrite:
             continue
         kh, mod_rgb = read_site_images(imagery_root / site)
         valid_1x = build_valid_mask(kh, mod_rgb, erode_px=16)
@@ -1149,7 +1150,10 @@ def main() -> None:
     ap.add_argument("--epoch_samples", type=int, default=1200)
     ap.add_argument("--infer_bs", type=int, default=6)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--overwrite", action="store_true", help="Re-train checkpoints and re-run cached Eval14 predictions.")
     args = ap.parse_args()
+
+    seed_everything(args.seed)
 
     imagery_root = args.kh23_root / "imagery"
     gt_root = args.kh23_root / "ground_truth"
@@ -1176,8 +1180,8 @@ def main() -> None:
                 arch=arch, dino_dir=args.dinov3_dir, hf_dir=args.hfdeps_dir,
                 stage1_ckpt=args.stage1_ckpt, dec_ckpt=dec_ckpt_map[arch], out_res=128, unfreeze_last_n=0,
             ).cuda()
-            infer_eval14(model, imagery_root, eval_sites, "direct", mdir / "direct", batch_size=args.infer_bs, tta=True)
-            infer_eval14(model, imagery_root, eval_sites, "pan_harmonized", mdir / "pan", batch_size=args.infer_bs, tta=True)
+            infer_eval14(model, imagery_root, eval_sites, "direct", mdir / "direct", batch_size=args.infer_bs, tta=True, overwrite=args.overwrite)
+            infer_eval14(model, imagery_root, eval_sites, "pan_harmonized", mdir / "pan", batch_size=args.infer_bs, tta=True, overwrite=args.overwrite)
             del model; gc.collect(); torch.cuda.empty_cache()
 
             modes = [
@@ -1208,6 +1212,7 @@ def main() -> None:
         train_ds = KH23HighRecallDataset(pos_t, nw_t, bg_t, replay_ds, epoch_samples=args.epoch_samples, seed=args.seed)
 
         for arch in args.arches:
+            seed_everything(args.seed)
             mdir = args.out_dir / f"{arch}_ft"
             ckpt_out = mdir / "ema_best.pt"
             model = EndToEndKHModel(
@@ -1215,7 +1220,7 @@ def main() -> None:
                 stage1_ckpt=args.stage1_ckpt, dec_ckpt=dec_ckpt_map[arch],
                 out_res=512, unfreeze_last_n=4, init_flow_gate=(0.0 if arch == "sgac" else None),
             ).cuda()
-            if ckpt_out.exists():
+            if ckpt_out.exists() and not args.overwrite:
                 ck = torch.load(ckpt_out, map_location="cpu", weights_only=False)
                 model.load_state_dict(ck["model"], strict=True)
             else:
@@ -1225,8 +1230,8 @@ def main() -> None:
                 )
                 (mdir / "history.json").write_text(json.dumps(hist, indent=2), encoding="utf-8")
 
-            infer_eval14(model, imagery_root, eval_sites, "direct", mdir / "direct", batch_size=args.infer_bs, tta=True)
-            infer_eval14(model, imagery_root, eval_sites, "pan_harmonized", mdir / "pan", batch_size=args.infer_bs, tta=True)
+            infer_eval14(model, imagery_root, eval_sites, "direct", mdir / "direct", batch_size=args.infer_bs, tta=True, overwrite=args.overwrite)
+            infer_eval14(model, imagery_root, eval_sites, "pan_harmonized", mdir / "pan", batch_size=args.infer_bs, tta=True, overwrite=args.overwrite)
             del model; gc.collect(); torch.cuda.empty_cache()
 
             modes = [
