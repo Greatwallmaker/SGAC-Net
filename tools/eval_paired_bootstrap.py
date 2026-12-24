@@ -102,8 +102,8 @@ def paired_bootstrap(cnt_a: np.ndarray, cnt_b: np.ndarray, n_boot: int = 10000, 
         diffs[s:e] = _f1(cnt_a[idx].sum(axis=1)) - _f1(cnt_b[idx].sum(axis=1))
     lo = float(np.percentile(diffs, 2.5))
     hi = float(np.percentile(diffs, 97.5))
-    p_le = float(np.mean(diffs <= 0.0))
-    p_ge = float(np.mean(diffs >= 0.0))
+    p_le = float((np.sum(diffs <= 0.0) + 1) / (n_boot + 1))
+    p_ge = float((np.sum(diffs >= 0.0) + 1) / (n_boot + 1))
     p_two = min(1.0, 2.0 * min(p_le, p_ge))
     return {
         "n_pairs": int(n),

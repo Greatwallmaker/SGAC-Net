@@ -61,7 +61,7 @@ Monitoring wall-trace disappearance and reappearance along narrow `2–5 m` Ming
 
 - **Self-Supervised Alignment (No Displacement GT):** Trained without analytical displacement labels via Eq. (10), SGAC-Net attains **75.46%** $\mathrm{CL\_F1}@5\mathrm{m}$, `N_cc = 840`, and `6.01%` UT-FAR (`+2.57` pp over raw DINOv3-SiamUNet, `p = 0.0030`).
 - **Upstream Registration (`WallUnalignedCD-Reg`):** Single-pass DS-Align achieves **0.0% identity fallback**, `4.21 m` $\mathrm{AL}_{\mathrm{p90}}$, and **93.9%** $\le 5\text{ m}$ coverage at **31.5 ms/pair** standalone FP32 latency (`20.3 ms/pair` embedded BF16).
-- **Backbone Generality (ResNet-50):** Substituting ImageNet-1K ResNet-50 for DINOv3 yields a 3-seed mean of **69.33 ± 0.73%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+3.95` pp default-seed gain over raw ResNet-50-SiamUNet, `p = 0.0012`), surpassing all non-DINOv3 external baselines.
+- **Backbone Generality (ResNet-50):** Substituting ImageNet-1K ResNet-50 for DINOv3 yields a 3-seed mean of **69.33 ± 0.73%** $\mathrm{CL\_F1}@5\mathrm{m}$ (`+3.95` pp default-seed gain over raw ResNet-50-SiamUNet, `p = 0.0008`), surpassing all non-DINOv3 external baselines.
 
 ### 2. Cross-Domain & Cross-Era Generalization
 
