@@ -6,7 +6,7 @@ This document specifies the acquisition provenance, native misalignment statisti
 - **Dataset Hosting (Hugging Face Gated Access, Manual Approval):** <https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23>
 - **Permanent Dataset DOI:** <https://doi.org/10.57967/hf/12484>
 - **Access Policy:** Controlled non-commercial academic and heritage conservation access (`CC BY-NC-SA 4.0` + bilingual [DATA_USE_AGREEMENT.md](DATA_USE_AGREEMENT.md)).
-- **Peer-Review & Approval Schedule / 同行评审与访问说明:** During peer review, editors and reviewers are granted immediate access via the read-only credentials provided to the editorial office or priority manual approval; general non-commercial academic approvals open upon formal publication. （审稿期间向编辑和审稿人开放即时访问，面向公众的常规学术审批于论文正式发表后开放。）
+- **Peer-Review & Approval Schedule / 同行评审与审批说明:** During manuscript peer review, editors and anonymous reviewers are granted immediate access via the confidential read-only access credentials provided to the editorial office. General non-commercial academic approvals open upon formal publication. （论文同行评审期间，编辑与匿名审稿人可通过向编辑部提供的只读访问凭证即时获取完整去地理坐标数据集；面向公众的常规审批将在论文正式发表后开放。）
 
 ---
 
@@ -31,7 +31,7 @@ All `283` sites are partitioned strictly by geographic connected component with 
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Train** | `2,397` | `967` | `1,430` | `173` | Multi-tier hard negatives + analytical displacement |
 | **Validation** | `742` | `232` | `510` | `52` | Model selection & TAS-Decode threshold locking |
-| **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` remaining unchanged pairs (primarily seasonal/snow/cloud hard negatives); `980` single-date test views |
+| **Held-Out Test** | `659` | `276` | `383` | `58` | Includes **`WallUnalignedCD-Reg`** (`440` pairs: `276` positives + `164` core negatives) and `219` seasonal/snow/cloud hard negatives; `980` single-date test views |
 | **Total** | **`3,798`** | **`1,475`** | **`2,323`** | **`283`** | Includes `1,417` seasonal, snow, and cloud hard negative pairs |
 
 ### 1.3 Standard Directory Layout (Release v1.0)
@@ -97,7 +97,7 @@ WallUnalignedCD_KH23_v1.0/KH23/
 
 ### 3.1 WRCD-Unaligned & Native WRCD (Perspective-Warped Roads)
 Built deterministically from the `1.14 m/px` Wuhan Road Change Detection (WRCD / UGRoadUpd) dataset (`1,960` `512 × 512` pairs: `756` train, `196` val, `28` excluded spatial-buffer pairs, and `980` test pairs including `841` unchanged negative tiles) via `tools/build_wrcd_unaligned.py`:
-- Applies uniform $\mathcal{U}[-25, +25]\text{ px}$ four-corner perspective homographies to $T_1$ tiles atop native cross-year radiometric variation and co-registration offsets (`13.25 px` full-dataset median displacement, `20.61 px` 90th percentile; `13.17 px` valid-domain test median).
+- Applies uniform $\mathcal{U}[-25, +25]\text{ px}$ four-corner perspective homographies to $T_1$ tiles atop cross-year radiometric variation and an approximate `4.05 px` native co-registration residual (`13.25 px` median displacement, `20.61 px` 90th percentile).
 - Models trained on `WRCD-Unaligned` are additionally evaluated **zero-shot** without retraining on native WRCD.
 
 ### 3.2 S2Looking (Off-Nadir Rural Buildings)

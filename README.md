@@ -18,7 +18,7 @@ Official PyTorch implementation, training and evaluation scripts, and benchmark 
 ## News
 
 - **[2026-12]** Released the complete PyTorch codebase of **SGAC-Net** (dual-stream structure-orientation encoder, three-stage **DS-Align**, bidirectional open-set **DA-Match**, 1-D **TAS-Decode**, displacement-supervised & self-supervised training, cross-domain **WRCD** / **S2Looking** and 50-year **KH23** evaluation pipelines, plus 3 anonymized sample pairs for zero-download verification).
-- **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)). *Note: During peer review, editors and reviewers have immediate access via the read-only access credentials provided to the journal or priority manual approval; general non-commercial academic approvals open upon formal publication.*
+- **[2026-12]** Published the standardized **WallUnalignedCD & KH23 (v1.0)** benchmark archives under **Hugging Face Gated Access (Manual Approval)** at [TanWeiJie123/WallUnalignedCD-KH23](https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23) with permanent DataCite DOI [`10.57967/hf/12484`](https://doi.org/10.57967/hf/12484), full documentation ([DATASET_CARD.md](docs/DATASET_CARD.md)), and the bilingual Data Use Agreement ([DATA_USE_AGREEMENT.md](docs/DATA_USE_AGREEMENT.md)). *Note: During peer review, editors and anonymous reviewers have immediate access via the confidential read-only access credentials provided to the journal; general non-commercial academic approvals open upon formal publication.*
 - **[Upcoming]** Pretrained SGAC-Net checkpoints and formal paper BibTeX will be linked here upon manuscript publication.
 
 ---
@@ -224,8 +224,8 @@ python tools/benchmark_efficiency.py --out-res 512
 
 ### Hugging Face Gated Access & Cultural Heritage Compliance
 
-> **Peer-Review & Access Policy / 同行评审与访问说明:** During manuscript peer review, editors and reviewers are granted immediate access to the full non-georeferenced **WallUnalignedCD & KH23 (v1.0)** archives via the read-only access credentials provided to the editorial office or priority manual approval. General non-commercial academic access opens via manual approval upon formal publication.  
-> 论文同行评审期间，编辑与审稿人可通过向编辑部提供的只读访问凭证或优先审批即时获取完整去地理坐标数据集；面向一般研究者的常规审批将于论文正式发表后开放。
+> **Peer-Review & Access Policy / 同行评审与访问说明:** During manuscript peer review, editors and anonymous reviewers are granted immediate access to the full non-georeferenced **WallUnalignedCD & KH23 (v1.0)** archives via the confidential read-only access credentials provided to the editorial office. General non-commercial academic access opens via manual approval upon formal publication.  
+> 论文同行评审期间，编辑与匿名审稿人可通过向编辑部提供的只读访问凭证即时获取完整去地理坐标数据集；面向一般研究者的常规审批将于论文正式发表后开放。
 
 To protect sensitive cultural heritage locations while supporting reproducible research, all exact geographic coordinates, GeoTIFF spatial headers (`CRS`/`GeoTransform`), GeoJSON vectors, raw sensor scene/scan IDs, and site/province/village names are completely stripped from both the bundled `sample_data/` and the full **WallUnalignedCD** and **KH23** benchmark archives (`v1.0`, local pixel coordinates only with metric GSD `dx`, `dy`, `px_m`), which are additionally distributed via **Hugging Face Gated Access (Manual Approval)** (`CC BY-NC-SA 4.0` + Bilingual Data Use Agreement):
 
