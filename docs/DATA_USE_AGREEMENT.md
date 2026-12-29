@@ -3,7 +3,7 @@
 
 > **适用数据集 / Covered Datasets：** `WallUnalignedCD`（含上游配准子集 `WallUnalignedCD-Reg`：3,798 对未重采样多时相明长城像对、解析位移真值、方向性中心线与单期墙体掩膜）与 `KH23`（含 `KH-Train9` 与 `KH-Eval14`：23 条 1970 年代 KH-9 锁眼至现代跨半世纪廊道及专家标注），版本 `v1.0`
 > **托管与访问模式 / Hosting & Access Mode：** Hugging Face 人工审批制受控访问（<https://huggingface.co/datasets/TanWeiJie123/WallUnalignedCD-KH23> ；永久 DOI：`10.57967/hf/12484`）
-> **审批开放时间 / Approval Schedule：** 本数据集将在关联论文**正式发表后**开启人工审批获取；**论文发表前提交的访问申请将不予审批通过**。 / Manual approval of access requests will open **only after the associated paper is formally published**; requests submitted prior to formal publication will **not be approved**.
+> **同行评审与访问说明 / Peer-Review & Access Schedule：** 论文审稿期间，编辑与审稿人可通过编辑部提供的只读审稿凭证或优先人工审批即时获取全部去地理坐标数据集；面向一般科研人员的常规审批将在关联论文**正式发表后**开放。 / During manuscript peer review, editors and reviewers are granted immediate access via the read-only credentials provided to the editorial office or priority manual approval; general academic approvals open upon formal publication.
 > **数据许可 / License：** `CC BY-NC-SA 4.0`（附加本协议之非商业、禁止二次分发与文物保护条款 / Subject to the non-commercial, non-redistribution, and heritage-protection terms below）
 
 在 Hugging Face 数据集页面提交访问申请、下载或使用本数据集（以下简称“数据集”）前，请申请人（以下简称“使用方”）仔细阅读以下全部条款。提交访问申请或下载使用本数据集，即视为使用方已完整阅读、充分理解并同意严格遵守本协议全部约定。
@@ -55,11 +55,11 @@ By submitting an access request on Hugging Face, downloading, or using the **Wal
 ### Article 4. Institutional Application, Review, and Revocation
 
 1. 在 Hugging Face 提交访问申请时，使用方须在受控申请表单中如实提供**真实姓名、所属高校/科研院所或文保机构名称、官方机构邮箱**及**具体研究用途说明**。使用匿名信息、虚假身份或免费公共邮箱且无法核实科研身份的申请将被拒绝。
-2. **审批开放说明：** 本数据集的人工审批将在关联论文**正式发表后**开放；在论文正式发表前提交的任何访问申请**均不予审批通过**。
+2. **同行评审与公开审批说明：** 论文同行评审期间，编辑与审稿人可通过编辑部提供的只读审稿凭证或优先审批直接获取完整去地理坐标数据以核验实验结果；面向公众的非商业学术审批将在关联论文**正式发表后**开放。
 3. 数据集发布方保留对每份访问申请进行审核批准或拒绝的权利；若发现使用方违反本协议任何条款，发布方有权随时在 Hugging Face 撤销其访问权限并要求立即删除本地留存的数据副本。
 
 1. When submitting a gated access request on Hugging Face, the User must provide truthful information in the request form, including **full name, academic/research/conservation institution, official institutional email address**, and a **concise statement of intended research purpose**. Anonymous requests or applications with unverifiable affiliations may be declined.
-2. **Post-Publication Approval Schedule:** Manual review and approval of access requests will begin **only after the associated paper is formally published**. Requests submitted prior to formal publication will **not be approved**.
+2. **Peer-Review and Post-Publication Access:** During manuscript peer review, editors and reviewers are granted immediate access via the read-only credentials provided to the editorial office or priority manual approval; general non-commercial academic approvals open upon formal publication.
 3. The Dataset curators reserve the right to approve or decline any application and to **revoke access on Hugging Face at any time** if a violation of this Agreement is identified, in which case the User must promptly delete all local copies of the Dataset.
 
 ---
